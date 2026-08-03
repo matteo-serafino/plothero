@@ -1,0 +1,54 @@
+# Migrating from Plotly
+
+For code built on `plotly.graph_objects.Scatter`, migration is usually a
+one-line import swap:
+
+```diff
+-import plotly.graph_objects as go
++import plothero.graph_objects as go
+```
+
+## What behaves the same
+
+- `Figure()`, `Figure(data=[...], layout={...})`
+- `fig.add_trace(...)`, `fig.add_traces([...])`, `fig.add_scatter(...)`
+- `fig.update_layout(...)`, `fig.update_xaxes(...)`, `fig.update_yaxes(...)`
+- Magic-underscore kwargs (`line_color=`, `marker_size=`, `xaxis_title=`, ...)
+- `fig.to_dict()`, `fig.to_json()`, `fig.to_html()`, `fig.write_html()`, `fig.show()`
+- Jupyter inline rendering via `_repr_html_`
+- `Scatter(x=..., y=..., mode=..., line=..., marker=..., opacity=..., ...)`
+- Automatic datetime handling for `x` (`datetime64`, pandas `DatetimeIndex`)
+- Passthrough of any trace/layout keyword not explicitly modeled (`text`,
+  `hovertemplate`, `fill`, `legend`, `margin`, `plot_bgcolor`, ...) straight
+  into the Plotly.js JSON spec
+
+## What's different
+
+- **Only `Scatter` is implemented.** `Bar`, `Heatmap`, and other trace types
+  aren't available yet — see [Roadmap](../roadmap.md). Passing
+  `{"type": "bar", ...}` to `add_trace` raises `NotImplementedError`.
+- **No `make_subplots`.** Multi-panel figures aren't supported yet.
+- **Two additive kwargs on `Scatter`**: `downsample_threshold` and
+  `downsample_method`. These aren't part of real Plotly, but they're
+  optional with sane defaults, so unmodified Plotly code still works — it
+  just also gets automatic decimation on large traces for free. See
+  [Downsampling](downsampling.md).
+- **`to_plotly_figure()`** is provided for interop: convert a plothero
+  `Figure` to a genuine `plotly.graph_objects.Figure` (requires
+  `pip install plotly`) when you need something plothero doesn't implement
+  yet, such as static image export via `kaleido`.
+
+## Round-tripping
+
+Because `to_dict()` produces a standard Plotly JSON spec, you can go the
+other direction too — take a dict-based `plotly.graph_objects.Figure` spec
+(`fig.to_dict()` from real Plotly) and feed it into `plothero`'s `Figure`:
+
+```python
+import plothero.graph_objects as go
+
+spec = real_plotly_fig.to_dict()
+fig = go.Figure(data=spec["data"], layout=spec["layout"])
+```
+
+as long as every trace in `spec["data"]` has `"type": "scatter"`.

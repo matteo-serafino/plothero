@@ -1,0 +1,65 @@
+# Quickstart
+
+## A simple figure
+
+```python
+import plothero.graph_objects as go
+
+fig = go.Figure()
+fig.add_trace(go.Scatter(x=[1, 2, 3, 4], y=[0.1, 0.4, 0.2, 0.9], name="raw"))
+fig.update_layout(title="My first plot", xaxis_title="x", yaxis_title="y")
+fig.show()  # opens in the default browser
+```
+
+In Jupyter, just evaluate `fig` in a cell — `Figure` implements
+`_repr_html_` and renders inline automatically.
+
+## A large signal
+
+```python
+import numpy as np
+import plothero.graph_objects as go
+
+t = np.linspace(0, 60, 5_000_000)  # 5M points
+y = np.sin(2 * np.pi * 1.2 * t) + 0.1 * np.random.randn(len(t))
+
+fig = go.Figure()
+fig.add_trace(go.Scatter(
+    x=t, y=y, mode="lines", name="PPG",
+    line=dict(color="#e41a1c", width=1),
+))
+fig.update_layout(title="PPG Signal", xaxis_title="Time (s)", yaxis_title="Amplitude")
+fig.show()
+```
+
+Traces with more than 5 000 points (`downsample_threshold`) are
+automatically decimated before being handed to Plotly.js — see
+[Downsampling](guide/downsampling.md) for how to tune this.
+
+## Datetime x-axes
+
+`x` accepts numeric arrays, `datetime64`, or a pandas `DatetimeIndex` —
+handling is automatic, exactly like real Plotly:
+
+```python
+import pandas as pd
+
+ts = pd.date_range("2024-01-01", periods=1_000_000, freq="4ms")
+fig = go.Figure()
+fig.add_trace(go.Scatter(x=ts, y=y[: len(ts)], name="signal"))
+fig.update_layout(xaxis_title="Datetime")
+fig.show()
+```
+
+## Exporting
+
+```python
+html = fig.to_html()                 # HTML string, e.g. for a dashboard
+fig.write_html("figure.html")        # write directly to a file
+spec = fig.to_dict()                 # Plotly JSON spec as a Python dict
+plotly_fig = fig.to_plotly_figure()  # a real plotly.graph_objects.Figure (requires `pip install plotly`)
+```
+
+Next: [Figures and traces](guide/figures-and-traces.md) for the full API,
+or [Migrating from Plotly](guide/migrating-from-plotly.md) if you're porting
+existing code.

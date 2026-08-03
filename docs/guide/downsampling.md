@@ -1,0 +1,75 @@
+# Downsampling
+
+Plotly.js renders every point in a trace. For a few thousand points that's
+fine; for millions, the browser tab becomes slow to pan and zoom. plothero
+decimates large traces down to `downsample_threshold` points (default
+5 000) before they ever reach Plotly.js, using one of two algorithms.
+
+## `DownsampleMethod.MINMAX` (default)
+
+Splits the signal into buckets and keeps the min and max sample of each
+bucket, in chronological order. This guarantees peaks and troughs survive
+decimation — critical for biomedical or sensor signals where a sharp spike
+is often the interesting event, and a naive "keep every Nth point" strategy
+would silently drop it.
+
+```python
+go.Scatter(x=t, y=y, downsample_method=DownsampleMethod.MINMAX)
+```
+
+## `DownsampleMethod.LTTB`
+
+Largest-Triangle-Three-Buckets: for each output bucket, keeps the point that
+forms the largest triangle area with the previously selected point and the
+average of the next bucket. This tends to produce a visually smoother curve
+than Min/Max for continuous, non-spiky signals.
+
+```python
+from plothero import DownsampleMethod
+go.Scatter(x=t, y=y, downsample_method=DownsampleMethod.LTTB, downsample_threshold=2_000)
+```
+
+## `DownsampleMethod.NONE`
+
+Disables downsampling entirely — every point is sent to Plotly.js. Use this
+for small datasets, or when you need full-fidelity export (e.g. via
+`to_plotly_figure()` + `kaleido`) rather than an interactive view.
+
+## Choosing a threshold
+
+`downsample_threshold` controls how many points survive per trace, not the
+input size — a 50-point trace and a 5-million-point trace with the same
+threshold both render at most `threshold` points. Lower thresholds render
+faster but lose fidelity; a few thousand is usually indistinguishable from
+full resolution on a typical monitor.
+
+## Standalone functions
+
+The downsampling functions are also directly importable, independent of
+`Figure`/`Scatter` — useful for pre-processing before handing data to
+another plotting library entirely:
+
+```python
+from plothero import lttb_downsample, minmax_downsample
+import numpy as np
+
+t = np.linspace(0, 10, 1_000_000, dtype=np.float64)
+y = np.sin(t)
+
+t_small, y_small = lttb_downsample(t, y, threshold=2_000)
+t_small, y_small = minmax_downsample(t, y, n_out=2_000)
+```
+
+## Rust vs. pure-Python
+
+Both algorithms have a Rust implementation (`plothero._core`, built via
+`maturin develop`) and a pure-Python fallback used automatically when the
+extension isn't compiled — same results, ~10-50× slower on large arrays.
+Check which is active:
+
+```python
+from plothero import rust_available
+print(rust_available())
+```
+
+Full parameter details: [API reference → downsample](../api/downsample.md).

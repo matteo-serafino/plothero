@@ -1,0 +1,470 @@
+"""Plotly-compatible graph objects: ``Figure``, ``Scatter``, ``Layout``.
+
+Mirrors the ``plotly.graph_objects`` API surface closely enough that most
+code written for it works unchanged after swapping the import::
+
+    import plothero.graph_objects as go
+
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=t, y=y, mode="lines", name="signal",
+                              line=dict(color="#e41a1c", width=1)))
+    fig.update_layout(title="Signal", xaxis_title="Time (s)")
+    fig.show()
+
+Any keyword not explicitly modeled here (``line``, ``marker``, ``opacity``,
+``hovertemplate``, ``fill``, ...) is passed straight through to the Plotly.js
+JSON spec, including Plotly's "magic underscore" shorthand
+(``marker_color="red"`` -> ``marker={"color": "red"}``). Traces larger than
+``downsample_threshold`` points are transparently decimated (Rust-accelerated
+LTTB/Min-Max) before being handed to Plotly.js — this is the one addition
+Plotly itself does not have, exposed as optional extra kwargs.
+"""
+
+from __future__ import annotations
+
+import copy
+import enum
+import json
+import tempfile
+import webbrowser
+from pathlib import Path
+from typing import Any, Optional, Union
+
+import numpy as np
+
+from plothero.downsample import (
+    DEFAULT_THRESHOLD,
+    DownsampleMethod,
+    lttb_downsample,
+    minmax_downsample,
+)
+
+PLOTLYJS_CDN = "https://cdn.plot.ly/plotly-2.35.2.min.js"
+DEFAULT_HTML_WIDTH = "100%"
+DEFAULT_HTML_HEIGHT = "600px"
+
+# Keys under which Plotly's "magic underscore" notation nests remaining
+# segments, e.g. xaxis_title -> {"xaxis": {"title": ...}}.
+NESTED_PREFIXES = (
+    "xaxis", "yaxis", "title", "legend", "margin", "font", "line", "marker",
+    "hoverlabel", "colorbar", "textfont", "scene",
+)
+
+# Real top-level Layout keys that happen to contain an underscore but must
+# NOT be split by the magic-underscore expander.
+FLAT_KEYS = {
+    "plot_bgcolor", "paper_bgcolor", "showlegend", "hovermode",
+    "hoverdistance", "dragmode", "clickmode", "barmode", "bargap",
+    "bargroupgap", "boxmode", "violinmode", "uirevision", "separators",
+}
+
+
+# ---------------------------------------------------------------------------
+# JSON / dict helpers
+# ---------------------------------------------------------------------------
+
+def to_plotly_json(value: Any) -> Any:
+    """Recursively convert a value to something JSON-serialisable."""
+    if isinstance(value, dict):
+        return {k: to_plotly_json(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [to_plotly_json(v) for v in value]
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, enum.Enum):
+        return value.value
+    if hasattr(value, "to_plotly_json"):
+        return value.to_plotly_json()
+    return value
+
+
+def deep_merge(base: dict, updates: dict) -> dict:
+    """Recursively merge ``updates`` into ``base`` (in place)."""
+    for key, value in updates.items():
+        if isinstance(value, dict) and isinstance(base.get(key), dict):
+            deep_merge(base[key], value)
+        else:
+            base[key] = value
+    return base
+
+
+def expand_underscore(kwargs: dict) -> dict:
+    """Expand Plotly's magic-underscore kwargs into nested dicts.
+
+    ``marker_color="red"`` -> ``{"marker": {"color": "red"}}``
+    ``xaxis_title="Time"`` -> ``{"xaxis": {"title": "Time"}}``
+
+    Known flat keys (e.g. ``plot_bgcolor``) are left untouched.
+    """
+    result: dict = {}
+    for key, value in kwargs.items():
+        if key in FLAT_KEYS or "_" not in key:
+            result[key] = to_plotly_json(value)
+            continue
+        prefix, _, rest = key.partition("_")
+        if prefix in NESTED_PREFIXES:
+            nested = expand_underscore({rest: value})
+            container = result.setdefault(prefix, {})
+            deep_merge(container, nested)
+        else:
+            result[key] = to_plotly_json(value)
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Datetime helpers
+# ---------------------------------------------------------------------------
+
+def to_numeric(x) -> tuple[np.ndarray, bool]:
+    """Return ``(x_float64, is_datetime)``.
+
+    Converts ``datetime64`` / pandas ``DatetimeIndex`` / date-like objects to
+    float64 seconds-since-epoch so they can be downsampled numerically.
+    """
+    arr = np.asarray(x)
+
+    if np.issubdtype(arr.dtype, np.datetime64):
+        ns = arr.astype("datetime64[ns]").astype(np.float64)
+        return np.ascontiguousarray(ns / 1e9, dtype=np.float64), True
+
+    if arr.dtype == object:
+        try:
+            import pandas as pd
+            parsed = pd.to_datetime(arr)
+            ns = parsed.astype(np.int64).astype(np.float64)
+            return np.ascontiguousarray(ns / 1e9, dtype=np.float64), True
+        except Exception:
+            pass
+
+    return np.ascontiguousarray(arr, dtype=np.float64), False
+
+
+def numeric_to_iso(x_seconds: np.ndarray) -> list[str]:
+    """Convert float64 seconds-since-epoch back to ISO-8601 strings."""
+    ns = (x_seconds * 1e9).astype("datetime64[ns]")
+    return [str(t) for t in ns]
+
+
+# ---------------------------------------------------------------------------
+# Scatter
+# ---------------------------------------------------------------------------
+
+class Scatter:
+    """Plotly-compatible scatter/line trace with transparent downsampling.
+
+    Accepts the same keyword arguments as ``plotly.graph_objects.Scatter``
+    (``x``, ``y``, ``mode``, ``name``, ``line``, ``marker``, ``opacity``,
+    ``text``, ``fill``, ``hovertemplate``, magic-underscore shortcuts such as
+    ``line_color=``/``marker_size=``, ...). Unrecognised keywords are passed
+    straight through to the Plotly.js trace spec.
+
+    ``x`` accepts numeric values, ``datetime64``, or a pandas
+    ``DatetimeIndex`` — datetime handling is automatic, exactly like real
+    Plotly.
+
+    Extra keywords (not present in Plotly) control downsampling for large
+    traces:
+
+    Args:
+        downsample_threshold: Automatically downsample when the trace has
+            more than this many points. Default 5 000.
+        downsample_method: :class:`~plothero.DownsampleMethod` to use.
+            Default ``MINMAX`` (preserves peaks/troughs).
+    """
+
+    type = "scatter"
+
+    def __init__(
+        self,
+        x=None,
+        y=None,
+        mode: Optional[str] = None,
+        name: Optional[str] = None,
+        downsample_threshold: int = DEFAULT_THRESHOLD,
+        downsample_method: DownsampleMethod = DownsampleMethod.MINMAX,
+        **kwargs,
+    ):
+        if y is None:
+            raise ValueError("Scatter requires 'y'")
+
+        self.y = np.ascontiguousarray(y, dtype=np.float64)
+        if x is None:
+            self.x_numeric = np.arange(len(self.y), dtype=np.float64)
+            self.x_is_datetime = False
+        else:
+            self.x_numeric, self.x_is_datetime = to_numeric(x)
+
+        self.name = name
+        self.mode = mode if mode is not None else self._default_mode(len(self.y))
+        self.downsample_threshold = downsample_threshold
+        self.downsample_method = downsample_method
+        self.extra = expand_underscore(kwargs)
+
+    @staticmethod
+    def _default_mode(n: int) -> str:
+        # Matches Plotly.js's own default heuristic.
+        return "lines+markers" if n <= 20 else "lines"
+
+    def downsample(self) -> tuple[np.ndarray, np.ndarray]:
+        """Return ``(x, y)`` after optional downsampling."""
+        x, y = self.x_numeric, self.y
+        n = len(y)
+
+        if self.downsample_method == DownsampleMethod.NONE or n <= self.downsample_threshold:
+            return x, y
+        if self.downsample_method == DownsampleMethod.LTTB:
+            return lttb_downsample(x, y, self.downsample_threshold)
+        return minmax_downsample(x, y, self.downsample_threshold)
+
+    def to_plotly_json(self) -> dict:
+        x_ds, y_ds = self.downsample()
+        trace: dict = copy.deepcopy(self.extra)
+        trace["type"] = self.type
+        trace["x"] = numeric_to_iso(x_ds) if self.x_is_datetime else x_ds.tolist()
+        trace["y"] = y_ds.tolist()
+        trace["mode"] = self.mode
+        if self.name is not None:
+            trace["name"] = self.name
+        return trace
+
+    def __repr__(self) -> str:
+        return f"Scatter(name={self.name!r}, mode={self.mode!r}, n={len(self.y)})"
+
+
+def _trace_from_dict(spec: dict) -> Scatter:
+    spec = dict(spec)
+    trace_type = spec.pop("type", "scatter")
+    if trace_type != "scatter":
+        raise NotImplementedError(
+            f"Trace type {trace_type!r} is not supported yet — only 'scatter' is implemented."
+        )
+    return Scatter(**spec)
+
+
+# ---------------------------------------------------------------------------
+# Layout
+# ---------------------------------------------------------------------------
+
+class Layout:
+    """Plotly-compatible layout, supporting magic-underscore kwargs."""
+
+    def __init__(self, arg: Optional[dict] = None, **kwargs):
+        merged = dict(arg or {})
+        merged.update(kwargs)
+        self.data = expand_underscore(merged)
+        self._normalize_title()
+
+    def _normalize_title(self) -> None:
+        if isinstance(self.data.get("title"), str):
+            self.data["title"] = {"text": self.data["title"]}
+
+    def update(self, arg: Optional[dict] = None, **kwargs) -> "Layout":
+        """Merge new properties into the layout. Returns ``self`` for chaining."""
+        merged = dict(arg or {})
+        merged.update(kwargs)
+        deep_merge(self.data, expand_underscore(merged))
+        self._normalize_title()
+        return self
+
+    def to_dict(self) -> dict:
+        return copy.deepcopy(self.data)
+
+
+# ---------------------------------------------------------------------------
+# Figure
+# ---------------------------------------------------------------------------
+
+class Figure:
+    """Plotly-compatible figure — renders to interactive HTML via Plotly.js.
+
+    Mirrors ``plotly.graph_objects.Figure``::
+
+        fig = Figure()
+        fig.add_trace(Scatter(x=t, y=y, name="signal"))
+        fig.update_layout(title="Signal", xaxis_title="Time (s)")
+        fig.show()
+        html = fig.to_html()
+    """
+
+    def __init__(self, data=None, layout: Optional[Union[Layout, dict]] = None, **kwargs):
+        self.traces: list[Scatter] = []
+        if data is not None:
+            self.add_traces(data)
+
+        if isinstance(layout, Layout):
+            self._layout = layout
+            if kwargs:
+                self._layout.update(**kwargs)
+        else:
+            self._layout = Layout(layout or {}, **kwargs)
+
+    # ------------------------------------------------------------------
+    # Trace management
+    # ------------------------------------------------------------------
+
+    @property
+    def data(self) -> tuple:
+        return tuple(self.traces)
+
+    @property
+    def layout(self) -> Layout:
+        return self._layout
+
+    def add_trace(self, trace: Union[Scatter, dict], row=None, col=None) -> "Figure":
+        """Add a trace to the figure. Returns ``self`` for chaining."""
+        if isinstance(trace, dict):
+            trace = _trace_from_dict(trace)
+        if not isinstance(trace, Scatter):
+            raise TypeError(f"Expected a Scatter trace, got {type(trace).__name__}")
+        self.traces.append(trace)
+        return self
+
+    def add_traces(self, traces) -> "Figure":
+        for trace in traces:
+            self.add_trace(trace)
+        return self
+
+    def add_scatter(self, **kwargs) -> "Figure":
+        """Shortcut for ``add_trace(Scatter(**kwargs))``."""
+        return self.add_trace(Scatter(**kwargs))
+
+    # ------------------------------------------------------------------
+    # Layout
+    # ------------------------------------------------------------------
+
+    def update_layout(self, arg: Optional[dict] = None, **kwargs) -> "Figure":
+        """Update layout properties (supports magic-underscore kwargs)."""
+        self._layout.update(arg, **kwargs)
+        return self
+
+    def update_xaxes(self, **kwargs) -> "Figure":
+        self._layout.update({"xaxis": expand_underscore(kwargs)})
+        return self
+
+    def update_yaxes(self, **kwargs) -> "Figure":
+        self._layout.update({"yaxis": expand_underscore(kwargs)})
+        return self
+
+    # ------------------------------------------------------------------
+    # Serialization
+    # ------------------------------------------------------------------
+
+    def to_dict(self) -> dict:
+        return {
+            "data": [t.to_plotly_json() for t in self.traces],
+            "layout": self._layout.to_dict(),
+        }
+
+    def to_plotly_json(self) -> dict:
+        return self.to_dict()
+
+    def to_json(self, **kwargs) -> str:
+        return json.dumps(self.to_dict(), allow_nan=False, **kwargs)
+
+    # ------------------------------------------------------------------
+    # Rendering
+    # ------------------------------------------------------------------
+
+    def to_html(
+        self,
+        full_html: bool = True,
+        include_plotlyjs: Union[str, bool] = "cdn",
+    ) -> str:
+        """Render the figure to an HTML string.
+
+        Args:
+            full_html: If ``True`` (default), return a complete
+                ``<!DOCTYPE html>`` document. If ``False``, return only the
+                ``<div>`` + ``<script>`` fragment (for embedding / Jupyter).
+            include_plotlyjs: ``"cdn"`` (default), ``"inline"`` (bundles the
+                Plotly.js from the installed ``plotly`` package, works
+                offline), or ``False`` (caller loads Plotly.js separately).
+
+        Returns:
+            HTML string.
+        """
+        spec = self.to_dict()
+        spec_json = json.dumps(spec, allow_nan=False)
+        div_id = f"fig-{id(self):x}"
+
+        if include_plotlyjs == "cdn":
+            plotlyjs_tag = f'<script src="{PLOTLYJS_CDN}"></script>'
+        elif include_plotlyjs == "inline":
+            plotlyjs_tag = self._inline_plotlyjs()
+        else:
+            plotlyjs_tag = ""
+
+        width = spec["layout"].get("width")
+        height = spec["layout"].get("height")
+        div_width = f"{width}px" if width else DEFAULT_HTML_WIDTH
+        div_height = f"{height}px" if height else DEFAULT_HTML_HEIGHT
+        config_json = json.dumps({"responsive": True, "scrollZoom": True})
+
+        fragment = (
+            f'<div id="{div_id}" style="width:{div_width};height:{div_height};"></div>\n'
+            f"<script>\n"
+            f"var spec = {spec_json};\n"
+            f"Plotly.newPlot('{div_id}', spec.data, spec.layout, {config_json});\n"
+            f"</script>"
+        )
+
+        if not full_html:
+            return fragment
+
+        return (
+            "<!DOCTYPE html>\n"
+            "<html>\n"
+            "<head>\n"
+            '  <meta charset="utf-8">\n'
+            f"  {plotlyjs_tag}\n"
+            "</head>\n"
+            "<body>\n"
+            f"  {fragment}\n"
+            "</body>\n"
+            "</html>"
+        )
+
+    @staticmethod
+    def _inline_plotlyjs() -> str:
+        try:
+            import plotly
+            bundle = Path(plotly.__file__).parent / "package_data" / "plotly.min.js"
+            if bundle.exists():
+                return f"<script>{bundle.read_text(encoding='utf-8')}</script>"
+        except ImportError:
+            pass
+        return f'<script src="{PLOTLYJS_CDN}"></script>'
+
+    def write_html(self, file: Union[str, Path], **kwargs) -> None:
+        """Write the figure to an HTML file (``full_html``/``include_plotlyjs`` kwargs supported)."""
+        Path(file).write_text(self.to_html(**kwargs), encoding="utf-8")
+
+    def show(self) -> "Figure":
+        """Render the figure and open it in the default web browser."""
+        html = self.to_html(full_html=True, include_plotlyjs="cdn")
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".html", delete=False, encoding="utf-8"
+        ) as fh:
+            fh.write(html)
+            tmp_path = fh.name
+        webbrowser.open(f"file://{tmp_path}")
+        return self
+
+    def _repr_html_(self) -> str:
+        """Jupyter notebook / JupyterLab inline rendering."""
+        return self.to_html(full_html=False, include_plotlyjs="cdn")
+
+    def to_plotly_figure(self):
+        """Convert to a real ``plotly.graph_objects.Figure`` (requires ``pip install plotly``)."""
+        try:
+            import plotly.graph_objects as go
+        except ImportError as exc:
+            raise ImportError(
+                "Install the 'plotly' package to use to_plotly_figure(): pip install plotly"
+            ) from exc
+        return go.Figure(self.to_dict())
+
+    def __repr__(self) -> str:
+        return f"Figure(traces={len(self.traces)}, title={self._layout.data.get('title')!r})"
