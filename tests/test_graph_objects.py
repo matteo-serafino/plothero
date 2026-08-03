@@ -151,6 +151,14 @@ class TestFigure:
         assert len(fig.data) == 1
         assert fig.layout.to_dict()["title"] == {"text": "T"}
 
+    def test_constructor_does_not_mutate_shared_layout_instance(self):
+        shared_layout = Layout(title="Shared")
+        fig_a = Figure(layout=shared_layout)
+        fig_b = Figure(layout=shared_layout)
+        fig_a.update_layout(xaxis_title="Only on A")
+        assert "xaxis" not in shared_layout.to_dict()
+        assert "xaxis" not in fig_b.layout.to_dict()
+
     def test_update_layout_merges(self):
         fig = Figure()
         fig.update_layout(title="A", xaxis_title="Time")
@@ -208,6 +216,20 @@ class TestFigure:
         fig = Figure()
         fig.add_scatter(y=[1, 2])
         assert fig._repr_html_() == fig.to_html(full_html=False, include_plotlyjs="cdn")
+
+    def test_fragment_includes_plotlyjs_tag_so_jupyter_can_render_standalone(self):
+        fig = Figure()
+        fig.add_scatter(y=[1, 2])
+        fragment = fig.to_html(full_html=False, include_plotlyjs="cdn")
+        assert "<script src=" in fragment
+        assert "cdn.plot.ly" in fragment
+        assert fragment.index("<script src=") < fragment.index("Plotly.newPlot")
+
+    def test_fragment_without_plotlyjs_has_no_script_src(self):
+        fig = Figure()
+        fig.add_scatter(y=[1, 2])
+        fragment = fig.to_html(full_html=False, include_plotlyjs=False)
+        assert "<script src=" not in fragment
 
     def test_write_html_writes_file(self, tmp_path):
         fig = Figure()

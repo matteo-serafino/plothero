@@ -294,7 +294,7 @@ class Figure:
             self.add_traces(data)
 
         if isinstance(layout, Layout):
-            self._layout = layout
+            self._layout = Layout(layout.to_dict())
             if kwargs:
                 self._layout.update(**kwargs)
         else:
@@ -402,7 +402,7 @@ class Figure:
         div_height = f"{height}px" if height else DEFAULT_HTML_HEIGHT
         config_json = json.dumps({"responsive": True, "scrollZoom": True})
 
-        fragment = (
+        plot_call = (
             f'<div id="{div_id}" style="width:{div_width};height:{div_height};"></div>\n'
             f"<script>\n"
             f"var spec = {spec_json};\n"
@@ -411,7 +411,11 @@ class Figure:
         )
 
         if not full_html:
-            return fragment
+            # Self-contained: include the Plotly.js tag here too, since there's
+            # no <head> for the full_html branch to put it in.
+            if plotlyjs_tag:
+                return f"{plotlyjs_tag}\n{plot_call}"
+            return plot_call
 
         return (
             "<!DOCTYPE html>\n"
@@ -421,7 +425,7 @@ class Figure:
             f"  {plotlyjs_tag}\n"
             "</head>\n"
             "<body>\n"
-            f"  {fragment}\n"
+            f"  {plot_call}\n"
             "</body>\n"
             "</html>"
         )

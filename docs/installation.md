@@ -3,25 +3,23 @@
 ## Requirements
 
 - Python ≥ 3.9
-- [Rust toolchain](https://rustup.rs) (only if you're compiling the extension yourself)
+- [Rust toolchain](https://rustup.rs) — only needed for local development or
+  building from source; not required when installing prebuilt wheels via
+  `pip install plothero`
 
 Without the compiled Rust extension, plothero still works via a pure-Python
 fallback — identical output, ~10-50× slower on large arrays. This is fine
 for small traces or for exploring the API; build the extension before
 working with multi-million-point signals.
 
-## From GitHub (small team, everyone has Rust)
+## From PyPI
 
 ```bash
-pip install "git+https://github.com/YOUR-ORG/plothero.git"
-
-# pinned to a tag or commit
-pip install "git+https://github.com/YOUR-ORG/plothero.git@v0.1.0"
+pip install plothero
 ```
 
-`pip` reads `pyproject.toml`, installs `maturin` automatically (it's a build
-requirement), and compiles the Rust extension during install. Rust must
-already be on the machine — pip cannot install the toolchain for you.
+Prebuilt wheels ship the compiled Rust extension, so no Rust toolchain is
+needed on the machine installing the package.
 
 ## Local development
 

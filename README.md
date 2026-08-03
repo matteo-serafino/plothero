@@ -14,15 +14,23 @@ zooms smoothly in the browser.
 ## Requirements
 
 - Python ≥ 3.9
-- [Rust toolchain](https://rustup.rs) (to compile the extension)
-- [maturin](https://www.maturin.rs) (build tool)
 
-Without Rust, the package still works via pure-Python fallback
-implementations — identical output, ~10-50× slower on large arrays.
+Building from source additionally requires the
+[Rust toolchain](https://rustup.rs) and [maturin](https://www.maturin.rs) —
+not needed when installing prebuilt wheels via `pip install plothero`.
+Without a compiled extension, the package still works via pure-Python
+fallback implementations — identical output, ~10-50× slower on large arrays.
 
 ---
 
 ## Installation
+
+```bash
+pip install plothero
+```
+
+Prebuilt wheels ship the compiled Rust extension, so no Rust toolchain is
+needed on the machine installing the package.
 
 ### Local development
 
@@ -35,19 +43,6 @@ pip install -e ".[dev]"
 maturin develop --release
 pytest
 ```
-
-### From GitHub (small team, everyone has Rust)
-
-```bash
-pip install "git+https://github.com/YOUR-ORG/plothero.git"
-
-# pinned to a tag or commit
-pip install "git+https://github.com/YOUR-ORG/plothero.git@v0.1.0"
-```
-
-`pip` reads `pyproject.toml`, installs `maturin` automatically (it's a build
-requirement), and compiles the Rust extension. Rust must already be on the
-machine — pip cannot install it for you.
 
 ---
 
