@@ -1,5 +1,6 @@
 site_name: plothero
 site_description: Plotly-compatible plotting for heavy signals, backed by a Rust downsampling core.
+site_url: https://docs.matteoserafino.com/
 repo_url: https://github.com/matteo-serafino/plothero
 repo_name: plothero
 edit_uri: edit/main/docs/
