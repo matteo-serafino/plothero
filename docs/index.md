@@ -28,6 +28,7 @@ fig.show()
 - [Installation](installation.md) — install a prebuilt package or set up the Rust toolchain
 - [Quickstart](quickstart.md) — build your first figure
 - [Guide → Figures and traces](guide/figures-and-traces.md) — the `Figure`/`Scatter`/`Layout` API in depth
+- [Guide → Subplots](guide/subplots.md) — multi-panel figures with `make_subplots`
 - [Guide → Downsampling](guide/downsampling.md) — how LTTB and Min/Max decimation work and when to use each
 - [Guide → Migrating from Plotly](guide/migrating-from-plotly.md) — what's compatible, what isn't yet
 - [API reference](api/graph-objects.md) — full parameter and method listing

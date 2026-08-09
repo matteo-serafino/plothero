@@ -76,10 +76,10 @@ Mirrors `plotly.graph_objects.Figure`:
 
 | Method | Description |
 |--------|-------------|
-| `add_trace(trace)` / `add_traces([...])` | Add one or more `Scatter` traces (or plain dicts). Returns `self`. |
-| `add_scatter(**kwargs)` | Shortcut for `add_trace(Scatter(**kwargs))`. |
+| `add_trace(trace, row=, col=)` / `add_traces([...])` | Add one or more `Scatter` traces (or plain dicts). `row`/`col` (1-indexed) target a specific subplot panel — see below. Returns `self`. |
+| `add_scatter(row=, col=, **kwargs)` | Shortcut for `add_trace(Scatter(**kwargs), row=row, col=col)`. |
 | `update_layout(**kwargs)` | Update layout — supports Plotly's magic-underscore kwargs (`xaxis_title=`, `line_color=`, ...). |
-| `update_xaxes(**kwargs)` / `update_yaxes(**kwargs)` | Update axis properties. |
+| `update_xaxes(row=, col=, **kwargs)` / `update_yaxes(row=, col=, **kwargs)` | Update axis properties — every axis by default, or one subplot panel via `row=`/`col=`. |
 | `.data` / `.layout` | Read-only access to traces / layout. |
 | `to_dict()` / `to_json()` | Plotly JSON spec. |
 | `to_html(full_html, include_plotlyjs)` | HTML string (`"cdn"` / `"inline"` / `False`). |
@@ -113,6 +113,26 @@ go.Scatter(x=t, y=y, mode="lines", downsample_method=DownsampleMethod.LTTB,
            downsample_threshold=2_000)
 ```
 
+### `plothero.subplots.make_subplots`
+
+Mirrors `plotly.subplots.make_subplots` — builds a `Figure` pre-populated
+with a grid of axes; `row`/`col` (1-indexed, row 1 = top) route traces and
+axis updates to a specific panel:
+
+```python
+from plothero.subplots import make_subplots
+import plothero.graph_objects as go
+
+fig = make_subplots(rows=1, cols=2, subplot_titles=("Raw", "Filtered"))
+fig.add_trace(go.Scatter(x=t, y=raw, name="raw"), row=1, col=1)
+fig.add_trace(go.Scatter(x=t, y=filtered, name="filtered"), row=1, col=2)
+fig.update_xaxes(title="Time (s)", row=1, col=1)
+fig.show()
+```
+
+Supports `shared_xaxes`/`shared_yaxes`, `horizontal_spacing`/`vertical_spacing`,
+`column_widths`/`row_heights`, and `subplot_titles`, same as real Plotly.
+
 ### Standalone downsampling functions
 
 ```python
@@ -134,10 +154,11 @@ t_small, y_small = minmax_downsample(t, y, n_out=2_000)
 ```
 
 Trace/layout construction, `add_trace`, `update_layout`, `to_html`, `show`,
-and Jupyter rendering all behave the same way. Only `Scatter` is implemented
-so far (covers line/marker plots and time series — datetime `x` "just
-works"). Multi-trace figures with `plot_bgcolor`, `legend`, `margin`, custom
-`hovertemplate`, etc. are supported via passthrough kwargs.
+`make_subplots`, and Jupyter rendering all behave the same way. Only
+`Scatter` is implemented as a trace type so far (covers line/marker plots
+and time series — datetime `x` "just works"). Multi-trace figures with
+`plot_bgcolor`, `legend`, `margin`, custom `hovertemplate`, etc. are
+supported via passthrough kwargs.
 
 ---
 
@@ -151,6 +172,7 @@ plothero/
 └── plothero/
     ├── __init__.py          Re-exports the public API
     ├── graph_objects.py     Plotly-compatible Figure / Scatter / Layout
+    ├── subplots.py          Plotly-compatible make_subplots (multi-panel figures)
     └── downsample.py        Rust dispatch + pure-Python fallback + DownsampleMethod
 ```
 
@@ -231,11 +253,12 @@ The test suite (`tests/`) covers both layers:
 - `tests/test_graph_objects.py` — the Plotly-compatible API surface:
   `Scatter`/`Layout`/`Figure` construction, magic-underscore expansion,
   datetime handling, HTML/JSON output.
+- `tests/test_subplots.py` — `make_subplots` grid/domain math and its
+  integration with `Figure.add_trace`/`update_xaxes`/`update_yaxes`.
 
 ---
 
 ## Roadmap
 
 - Additional trace types (`Bar`, `Heatmap`) beyond `Scatter`
-- Multi-panel figures (`make_subplots`)
 - Desktop GUI rendering target (Qt/GTK), alongside the current browser/Jupyter target

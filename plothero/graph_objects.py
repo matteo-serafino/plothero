@@ -80,6 +80,11 @@ def to_plotly_json(value: Any) -> Any:
     return value
 
 
+def _axis_suffix(index: int) -> str:
+    """Plotly axis id suffix for a 1-indexed subplot: 1 -> '', 2 -> '2', ..."""
+    return "" if index == 1 else str(index)
+
+
 def deep_merge(base: dict, updates: dict) -> dict:
     """Recursively merge ``updates`` into ``base`` (in place)."""
     for key, value in updates.items():
@@ -251,9 +256,8 @@ class Layout:
     """Plotly-compatible layout, supporting magic-underscore kwargs."""
 
     def __init__(self, arg: Optional[dict] = None, **kwargs):
-        merged = dict(arg or {})
-        merged.update(kwargs)
-        self.data = expand_underscore(merged)
+        self.data = expand_underscore(dict(arg or {}))
+        deep_merge(self.data, expand_underscore(kwargs))
         self._normalize_title()
 
     def _normalize_title(self) -> None:
@@ -267,6 +271,16 @@ class Layout:
         deep_merge(self.data, expand_underscore(merged))
         self._normalize_title()
         return self
+
+    def merge_normalized(self, key: str, value: dict) -> None:
+        """Deep-merge an already-``expand_underscore``d ``value`` under ``key``.
+
+        Skips the ``expand_underscore``/``to_plotly_json`` pass ``update()``
+        would otherwise redo on every call — useful when the same normalized
+        value is merged under many keys (e.g. broadcasting to every subplot
+        axis) and only needs computing once.
+        """
+        deep_merge(self.data.setdefault(key, {}), copy.deepcopy(value))
 
     def to_dict(self) -> dict:
         return copy.deepcopy(self.data)
@@ -290,6 +304,9 @@ class Figure:
 
     def __init__(self, data=None, layout: Optional[Union[Layout, dict]] = None, **kwargs):
         self.traces: list[Scatter] = []
+        # Set by plothero.subplots.make_subplots(): {"rows", "cols", "axis_map"},
+        # where axis_map maps (row, col) -> (xaxis_ref, yaxis_ref), e.g. ("x2", "y2").
+        self._subplot_grid: Optional[dict] = None
         if data is not None:
             self.add_traces(data)
 
@@ -312,23 +329,56 @@ class Figure:
     def layout(self) -> Layout:
         return self._layout
 
-    def add_trace(self, trace: Union[Scatter, dict], row=None, col=None) -> "Figure":
-        """Add a trace to the figure. Returns ``self`` for chaining."""
+    def add_trace(self, trace: Union[Scatter, dict], row: Optional[int] = None, col: Optional[int] = None) -> "Figure":
+        """Add a trace to the figure. Returns ``self`` for chaining.
+
+        If the figure was created with
+        :func:`~plothero.subplots.make_subplots`, pass ``row``/``col``
+        (1-indexed, row 1 = top) to place the trace in a specific subplot
+        panel instead of the default axes.
+        """
         if isinstance(trace, dict):
             trace = _trace_from_dict(trace)
         if not isinstance(trace, Scatter):
             raise TypeError(f"Expected a Scatter trace, got {type(trace).__name__}")
+        if row is not None or col is not None:
+            trace = copy.copy(trace)
+            trace.extra = dict(trace.extra)
+            self._assign_subplot_axes(trace, row, col)
         self.traces.append(trace)
         return self
+
+    def _assign_subplot_axes(self, trace: Scatter, row: Optional[int], col: Optional[int]) -> None:
+        xref, yref = self._resolve_subplot_axes(row, col)
+        trace.extra.setdefault("xaxis", xref)
+        trace.extra.setdefault("yaxis", yref)
+
+    def _resolve_subplot_axes(self, row: Optional[int], col: Optional[int]) -> tuple:
+        """Validate a ``row``/``col`` pair and return its ``(xref, yref)`` axis ids."""
+        if row is None or col is None:
+            raise ValueError("row and col must be given together")
+        if self._subplot_grid is None:
+            raise ValueError(
+                "row/col were given but this figure was not created with "
+                "make_subplots() — see plothero.subplots.make_subplots()."
+            )
+        grid = self._subplot_grid
+        try:
+            return grid["axis_map"][(row, col)]
+        except KeyError:
+            raise ValueError(
+                f"(row={row}, col={col}) is out of range for a "
+                f"{grid['rows']}x{grid['cols']} subplot grid"
+            ) from None
 
     def add_traces(self, traces) -> "Figure":
         for trace in traces:
             self.add_trace(trace)
         return self
 
-    def add_scatter(self, **kwargs) -> "Figure":
-        """Shortcut for ``add_trace(Scatter(**kwargs))``."""
-        return self.add_trace(Scatter(**kwargs))
+    def add_scatter(self, row: Optional[int] = None, col: Optional[int] = None, **kwargs) -> "Figure":
+        """Shortcut for ``add_trace(Scatter(**kwargs), row=row, col=col)``."""
+        return self.add_trace(Scatter(**kwargs), row=row, col=col)
 
     # ------------------------------------------------------------------
     # Layout
@@ -339,13 +389,40 @@ class Figure:
         self._layout.update(arg, **kwargs)
         return self
 
-    def update_xaxes(self, **kwargs) -> "Figure":
-        self._layout.update({"xaxis": expand_underscore(kwargs)})
+    def update_xaxes(self, row: Optional[int] = None, col: Optional[int] = None, **kwargs) -> "Figure":
+        """Update x-axis properties.
+
+        With no ``row``/``col``, updates every x-axis (all subplot panels,
+        or the single ``xaxis`` on a non-subplot figure) — matching Plotly.
+        Pass both ``row`` and ``col`` to target one subplot panel instead.
+        """
+        expanded = expand_underscore(kwargs)
+        for key in self._axis_layout_keys("x", row, col):
+            self._layout.merge_normalized(key, expanded)
         return self
 
-    def update_yaxes(self, **kwargs) -> "Figure":
-        self._layout.update({"yaxis": expand_underscore(kwargs)})
+    def update_yaxes(self, row: Optional[int] = None, col: Optional[int] = None, **kwargs) -> "Figure":
+        """Update y-axis properties.
+
+        With no ``row``/``col``, updates every y-axis (all subplot panels,
+        or the single ``yaxis`` on a non-subplot figure) — matching Plotly.
+        Pass both ``row`` and ``col`` to target one subplot panel instead.
+        """
+        expanded = expand_underscore(kwargs)
+        for key in self._axis_layout_keys("y", row, col):
+            self._layout.merge_normalized(key, expanded)
         return self
+
+    def _axis_layout_keys(self, axis: str, row: Optional[int], col: Optional[int]) -> list[str]:
+        if row is None and col is None:
+            if self._subplot_grid is None:
+                return [f"{axis}axis"]
+            n_axes = self._subplot_grid["rows"] * self._subplot_grid["cols"]
+            return [f"{axis}axis{_axis_suffix(i)}" for i in range(1, n_axes + 1)]
+        xref, yref = self._resolve_subplot_axes(row, col)
+        ref = xref if axis == "x" else yref
+        suffix = ref[1:]  # ref is always f"{axis}{_axis_suffix(index)}"
+        return [f"{axis}axis{suffix}"]
 
     # ------------------------------------------------------------------
     # Serialization

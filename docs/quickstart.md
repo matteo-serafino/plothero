@@ -51,6 +51,20 @@ fig.update_layout(xaxis_title="Datetime")
 fig.show()
 ```
 
+## Multi-panel figures
+
+```python
+from plothero.subplots import make_subplots
+
+fig = make_subplots(rows=1, cols=2, subplot_titles=("Raw", "Filtered"))
+fig.add_trace(go.Scatter(x=t, y=y, name="raw"), row=1, col=1)
+fig.add_trace(go.Scatter(x=t, y=y, name="filtered"), row=1, col=2)
+fig.show()
+```
+
+See [Subplots](guide/subplots.md) for `row`/`col` targeting, shared axes,
+and custom panel sizing.
+
 ## Exporting
 
 ```python

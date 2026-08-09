@@ -21,13 +21,16 @@ one-line import swap:
 - Passthrough of any trace/layout keyword not explicitly modeled (`text`,
   `hovertemplate`, `fill`, `legend`, `margin`, `plot_bgcolor`, ...) straight
   into the Plotly.js JSON spec
+- `from plothero.subplots import make_subplots` — multi-panel figures, with
+  `fig.add_trace(trace, row=..., col=...)` and `fig.update_xaxes(row=..., col=...)`
+  placing/targeting a specific panel. See
+  [Guide → Subplots](subplots.md).
 
 ## What's different
 
-- **Only `Scatter` is implemented.** `Bar`, `Heatmap`, and other trace types
-  aren't available yet — see [Roadmap](../roadmap.md). Passing
-  `{"type": "bar", ...}` to `add_trace` raises `NotImplementedError`.
-- **No `make_subplots`.** Multi-panel figures aren't supported yet.
+- **Only `Scatter` is implemented as a trace type.** `Bar`, `Heatmap`, and
+  other trace types aren't available yet — see [Roadmap](../roadmap.md).
+  Passing `{"type": "bar", ...}` to `add_trace` raises `NotImplementedError`.
 - **Two additive kwargs on `Scatter`**: `downsample_threshold` and
   `downsample_method`. These aren't part of real Plotly, but they're
   optional with sane defaults, so unmodified Plotly code still works — it

@@ -21,8 +21,9 @@ automatically if the Rust extension has not been compiled — same results,
 just slower. Build it with ``maturin develop --release``.
 """
 
-from plothero import graph_objects
+from plothero import graph_objects, subplots
 from plothero.graph_objects import Figure, Layout, Scatter
+from plothero.subplots import make_subplots
 from plothero.downsample import (
     DEFAULT_THRESHOLD,
     DownsampleMethod,
@@ -33,9 +34,11 @@ from plothero.downsample import (
 
 __all__ = [
     "graph_objects",
+    "subplots",
     "Figure",
     "Scatter",
     "Layout",
+    "make_subplots",
     "DownsampleMethod",
     "DEFAULT_THRESHOLD",
     "lttb_downsample",

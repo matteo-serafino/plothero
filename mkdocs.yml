@@ -32,10 +32,12 @@ nav:
   - Quickstart: quickstart.md
   - Guide:
       - Figures and traces: guide/figures-and-traces.md
+      - Subplots: guide/subplots.md
       - Downsampling: guide/downsampling.md
       - Migrating from Plotly: guide/migrating-from-plotly.md
   - API reference:
       - graph_objects: api/graph-objects.md
+      - subplots: api/subplots.md
       - downsample: api/downsample.md
   - Development: development.md
   - Roadmap: roadmap.md
