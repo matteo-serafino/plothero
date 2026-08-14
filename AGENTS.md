@@ -13,7 +13,7 @@ This file provides guidance to coding agents working in this repository.
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"            # maturin, pytest, pandas, plotly
 maturin develop                     # debug build of the Rust extension (fast compile)
-maturin develop --release           # optimized build — use for benchmarking
+maturin develop --release           # optimized build, use for benchmarking
 
 # Tests
 pytest                              # full suite
@@ -21,13 +21,16 @@ pytest -v
 pytest tests/test_downsample.py     # one file
 pytest -k datetime                  # by keyword
 
+# Lint
+flake8                              # config in .flake8 (max-line-length 120, E501/E722 ignored)
+
 # Docs (MkDocs + Material + mkdocstrings)
 pip install -e ".[docs]"
 mkdocs serve                        # live preview at http://127.0.0.1:8000
 mkdocs build
 ```
 
-No lint/format command is configured in this repo.
+No format command is configured in this repo.
 
 Rebuild with `maturin develop` any time `src/lib.rs` changes — Python changes under `plothero/` take effect immediately without a rebuild. If the Rust extension isn't built, the package still imports and works via the pure-Python fallback in `downsample.py` (same results, ~10-50x slower); check the active backend with `plothero.rust_available()`.
 
