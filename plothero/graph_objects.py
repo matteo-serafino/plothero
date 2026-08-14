@@ -27,7 +27,7 @@ import enum
 import json
 import threading
 import webbrowser
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Optional, Union
 from urllib.parse import parse_qs, urlparse
@@ -378,7 +378,7 @@ def _serve_figure_locally(figure: "Figure") -> str:
         def log_message(self, format: str, *args: Any) -> None:
             pass  # silence default request logging to stderr
 
-    server = HTTPServer(("127.0.0.1", 0), _Handler)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     host, port = server.server_address[:2]
     return f"http://{host}:{port}/"
@@ -634,13 +634,17 @@ class Figure:
         """JS that re-fetches full-fidelity data for the zoomed-in x-range on every pan/zoom.
 
         Calls back to ``/downsample`` on whatever server this page was
-        loaded from — a no-op (caught, silently ignored) when the page has
-        no such backend, e.g. a static HTML export opened directly.
+        loaded from. Logs to the browser console on every attempt/failure
+        (visible in DevTools) rather than failing silently, since a static
+        HTML export opened directly (no such backend) is a legitimate case
+        where these calls are expected to fail.
         """
         return (
             f"var gd = document.getElementById('{div_id}');\n"
+            f"console.info('[plothero] dynamic resample armed for div', '{div_id}');\n"
             "var phResampleTimer = null;\n"
-            "gd.on('plotly_relayout', function() {\n"
+            "gd.on('plotly_relayout', function(evt) {\n"
+            "  console.debug('[plothero] plotly_relayout fired', evt);\n"
             "  clearTimeout(phResampleTimer);\n"
             "  phResampleTimer = setTimeout(function() {\n"
             "    spec.data.forEach(function(trace, i) {\n"
@@ -648,14 +652,28 @@ class Figure:
             "      var axisKey = 'xaxis' + (trace.xaxis || 'x').slice(1);\n"
             "      var axis = gd.layout[axisKey];\n"
             "      var range = axis && axis.range;\n"
-            "      if (!range) return;\n"
+            "      if (!range) {\n"
+            "        console.warn('[plothero] no range on', axisKey, '-- skipping resample for trace', i);\n"
+            "        return;\n"
+            "      }\n"
             "      var url = '/downsample?trace=' + i\n"
             "        + '&x0=' + encodeURIComponent(range[0])\n"
             "        + '&x1=' + encodeURIComponent(range[1])\n"
             "        + '&n=2000';\n"
-            "      fetch(url).then(function(r) { return r.json(); }).then(function(d) {\n"
-            "        if (d && d.x && d.y) { Plotly.restyle(gd, {x: [d.x], y: [d.y]}, [i]); }\n"
-            "      }).catch(function() {});\n"
+            "      console.debug('[plothero] fetching', url);\n"
+            "      fetch(url).then(function(r) {\n"
+            "        if (!r.ok) { throw new Error('HTTP ' + r.status); }\n"
+            "        return r.json();\n"
+            "      }).then(function(d) {\n"
+            "        if (d && d.x && d.y) {\n"
+            "          console.debug('[plothero] resampled trace', i, 'to', d.x.length, 'points');\n"
+            "          Plotly.restyle(gd, {x: [d.x], y: [d.y]}, [i]);\n"
+            "        } else {\n"
+            "          console.warn('[plothero] resample response missing x/y', d);\n"
+            "        }\n"
+            "      }).catch(function(err) {\n"
+            "        console.error('[plothero] dynamic resample failed for trace', i, err);\n"
+            "      });\n"
             "    });\n"
             "  }, 150);\n"
             "});\n"
