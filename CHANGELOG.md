@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Documentation
+
+- Document how to install the Rust toolchain (`rustc` + `cargo`) via rustup,
+  including the `maturin develop` error to expect when it's missing, in the
+  README and `docs/installation.md`.
+
 ## [0.1.0] - 2026-08-14
 
 ### Added

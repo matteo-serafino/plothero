@@ -16,10 +16,25 @@ zooms smoothly in the browser.
 - Python ≥ 3.9
 
 Building from source additionally requires the
-[Rust toolchain](https://rustup.rs) and [maturin](https://www.maturin.rs) —
-not needed when installing prebuilt wheels via `pip install plothero`.
-Without a compiled extension, the package still works via pure-Python
-fallback implementations — identical output, ~10-50× slower on large arrays.
+[Rust toolchain](https://rustup.rs) (`rustc` + `cargo`) and
+[maturin](https://www.maturin.rs) — not needed when installing prebuilt
+wheels via `pip install plothero`. Without a compiled extension, the
+package still works via pure-Python fallback implementations — identical
+output, ~10-50× slower on large arrays.
+
+Install Rust and Cargo with [rustup](https://rustup.rs):
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+source "$HOME/.cargo/env"
+rustc --version   # sanity check
+```
+
+macOS users can alternatively run `brew install rust`. If `maturin develop`
+fails with `rustc, the rust compiler, is not installed or not in PATH`,
+Rust hasn't been installed yet, or the current shell hasn't picked up
+`~/.cargo/env` — install it (or re-run `source "$HOME/.cargo/env"`) and
+try again.
 
 ---
 
