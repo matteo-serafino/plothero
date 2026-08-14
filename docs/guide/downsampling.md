@@ -43,6 +43,24 @@ threshold both render at most `threshold` points. Lower thresholds render
 faster but lose fidelity; a few thousand is usually indistinguishable from
 full resolution on a typical monitor.
 
+## Dynamic re-downsampling on zoom (`Figure.show()` only)
+
+Decimation happens once, up front, across the trace's full x-range. Without
+anything else, zooming into a narrow window just magnifies that same fixed
+set of `threshold` points — the "signal" you see at high zoom is an
+interpolation of the decimation, not the real data in that window.
+
+`Figure.show()` fixes this: it serves the figure from a local HTTP server
+(`http://127.0.0.1:<port>`), and the page calls back to that server on
+every zoom/pan with the new visible x-range. The server re-downsamples the
+trace's full-resolution data restricted to just that range, so what you see
+when zoomed in is the real signal, not a decimation artifact.
+
+This only happens for `Figure.show()`, since it needs a live server to call
+back into. Static exports (`to_html()`, `write_html()`, `_repr_html_` in
+Jupyter) render the original fixed decimation at every zoom level — there's
+no backend for the page to ask for more detail.
+
 ## Standalone functions
 
 The downsampling functions are also directly importable, independent of

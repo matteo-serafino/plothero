@@ -73,6 +73,53 @@ class TestScatter:
     def test_type_is_scatter(self):
         assert Scatter(y=[1, 2]).to_plotly_json()["type"] == "scatter"
 
+    def test_was_downsampled_true_above_threshold(self):
+        s = Scatter(y=np.arange(20_000), downsample_threshold=1_000)
+        assert s.was_downsampled() is True
+
+    def test_was_downsampled_false_below_threshold(self):
+        s = Scatter(y=np.arange(100), downsample_threshold=1_000)
+        assert s.was_downsampled() is False
+
+    def test_was_downsampled_false_when_method_none(self):
+        s = Scatter(y=np.arange(20_000), downsample_threshold=1_000, downsample_method=DownsampleMethod.NONE)
+        assert s.was_downsampled() is False
+
+    def test_resample_range_reveals_far_more_points_than_the_static_decimation(self):
+        # A trace decimated once to 1,000 points spread over 1M samples has
+        # ~1 point per 1,000-sample window on average -- zooming into a
+        # narrow slice of it shows almost nothing. resample_range()
+        # recomputes from the full-resolution data for just that slice, so
+        # it should recover close to the true point density there.
+        n = 1_000_000
+        x = np.arange(n, dtype=np.float64)
+        y = np.sin(x / 1000.0)
+        s = Scatter(x=x, y=y, downsample_threshold=1_000, downsample_method=DownsampleMethod.MINMAX)
+
+        x_ds, _ = s.downsample()
+        static_window_count = int(((x_ds >= 500_000) & (x_ds <= 500_100)).sum())
+
+        zoomed = s.resample_range("500000", "500100", n=200)
+
+        assert static_window_count <= 2
+        assert len(zoomed["x"]) >= 90  # ~100 real samples exist in that window
+
+    def test_resample_range_numeric_bounds_order_independent(self):
+        s = Scatter(x=np.arange(10_000, dtype=np.float64), y=np.arange(10_000, dtype=np.float64))
+        forward = s.resample_range("100", "200", n=50)
+        backward = s.resample_range("200", "100", n=50)
+        assert forward == backward
+
+    def test_resample_range_datetime_matches_pandas_range(self):
+        ts = pd.date_range("2024-01-01", periods=200_000, freq="10ms")
+        y = np.arange(len(ts), dtype=np.float64)
+        s = Scatter(x=ts, y=y)
+
+        result = s.resample_range("2024-01-01 00:00:05.0000", "2024-01-01 00:00:05.5000", n=500)
+
+        assert 40 <= len(result["x"]) <= 60  # ~500ms window at 10ms sampling
+        assert result["x"][0].startswith("2024-01-01T00:00:0")
+
 
 class TestExpandUnderscore:
     def test_nests_known_prefixes(self):
@@ -242,3 +289,65 @@ class TestFigure:
     def test_empty_figure_serializes(self):
         fig = Figure()
         assert fig.to_dict() == {"data": [], "layout": {}}
+
+    def test_to_html_without_dynamic_resample_has_no_resample_wiring(self):
+        fig = Figure()
+        fig.add_scatter(x=np.arange(20_000), y=np.sin(np.arange(20_000)), downsample_threshold=1_000)
+        html = fig.to_html()
+        assert "_phDownsample" not in html
+        assert "/downsample?trace=" not in html
+
+    def test_to_html_dynamic_resample_flags_only_downsampled_traces(self):
+        fig = Figure()
+        fig.add_scatter(x=np.arange(20_000), y=np.sin(np.arange(20_000)), downsample_threshold=1_000, name="big")
+        fig.add_scatter(x=np.arange(10), y=np.arange(10), name="small")
+        html = fig.to_html(_dynamic_resample=True)
+        assert "/downsample?trace=" in html
+        assert html.count('"_phDownsample": true') == 1
+
+    def test_to_dict_unaffected_by_dynamic_resample(self):
+        # _dynamic_resample must only touch the HTML-embedded spec, never
+        # the public to_dict()/to_json()/to_plotly_figure() output.
+        fig = Figure()
+        fig.add_scatter(x=np.arange(20_000), y=np.sin(np.arange(20_000)), downsample_threshold=1_000)
+        fig.to_html(_dynamic_resample=True)
+        assert "_phDownsample" not in fig.to_dict()["data"][0]
+
+
+class TestServeFigureLocally:
+    def test_serves_page_and_resamples_zoomed_range(self):
+        import json
+        import urllib.request
+
+        from plothero.graph_objects import _serve_figure_locally
+
+        n = 500_000
+        x = np.arange(n, dtype=np.float64)
+        y = np.sin(x / 1000.0)
+        fig = Figure()
+        fig.add_trace(Scatter(x=x, y=y, downsample_threshold=1_000, downsample_method=DownsampleMethod.MINMAX))
+
+        url = _serve_figure_locally(fig)
+
+        with urllib.request.urlopen(url, timeout=5) as resp:
+            html = resp.read().decode()
+        assert "_phDownsample" in html
+        assert "plotly_relayout" in html
+
+        with urllib.request.urlopen(f"{url}downsample?trace=0&x0=100000&x1=100100&n=200", timeout=5) as resp:
+            data = json.loads(resp.read())
+        assert len(data["x"]) >= 90  # ~100 real samples in that 100-unit window
+
+    def test_downsample_endpoint_rejects_bad_trace_index(self):
+        import urllib.error
+        import urllib.request
+
+        from plothero.graph_objects import _serve_figure_locally
+
+        fig = Figure()
+        fig.add_scatter(y=[1, 2, 3])
+        url = _serve_figure_locally(fig)
+
+        with pytest.raises(urllib.error.HTTPError) as exc_info:
+            urllib.request.urlopen(f"{url}downsample?trace=99&x0=0&x1=1&n=10", timeout=5)
+        assert exc_info.value.code == 400

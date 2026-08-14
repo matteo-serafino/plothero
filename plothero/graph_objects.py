@@ -30,6 +30,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any, Optional, Union
+from urllib.parse import parse_qs, urlparse
 
 import numpy as np
 
@@ -139,7 +140,10 @@ def to_numeric(x) -> tuple[np.ndarray, bool]:
         try:
             import pandas as pd
             parsed = pd.to_datetime(arr)
-            ns = parsed.astype(np.int64).astype(np.float64)
+            # Force ns resolution explicitly: pandas >= 2.0 may parse into
+            # us/ms-resolution datetime64 depending on input, and a bare
+            # .astype(np.int64) would then be in the wrong unit.
+            ns = parsed.to_numpy().astype("datetime64[ns]").astype(np.int64).astype(np.float64)
             return np.ascontiguousarray(ns / 1e9, dtype=np.float64), True
         except Exception:
             pass
@@ -224,6 +228,43 @@ class Scatter:
             return lttb_downsample(x, y, self.downsample_threshold)
         return minmax_downsample(x, y, self.downsample_threshold)
 
+    def was_downsampled(self) -> bool:
+        """Whether ``downsample()`` actually decimates this trace's full-resolution data."""
+        return self.downsample_method != DownsampleMethod.NONE and len(self.y) > self.downsample_threshold
+
+    def resample_range(self, x0_raw: str, x1_raw: str, n: int) -> dict:
+        """Re-downsample the full-resolution data to ``n`` points within ``[x0_raw, x1_raw]``.
+
+        Used to serve higher-fidelity data for the currently zoomed-in
+        x-range — see :func:`_serve_figure_locally`. ``x0_raw``/``x1_raw``
+        are whatever Plotly.js reports as the axis range (numeric strings,
+        or date strings for a datetime axis).
+        """
+        x, y = self.x_numeric, self.y
+        if self.x_is_datetime:
+            bounds, _ = to_numeric(np.array([x0_raw, x1_raw], dtype=object))
+        else:
+            bounds = np.array([float(x0_raw), float(x1_raw)], dtype=np.float64)
+        lo, hi = float(bounds.min()), float(bounds.max())
+
+        # Include one sample past each edge so the line connects smoothly
+        # to data just outside the visible range.
+        i0 = max(int(np.searchsorted(x, lo, side="left")) - 1, 0)
+        i1 = min(int(np.searchsorted(x, hi, side="right")) + 1, len(x))
+        x_slice, y_slice = x[i0:i1], y[i0:i1]
+
+        if self.downsample_method == DownsampleMethod.NONE or len(x_slice) <= n:
+            x_out, y_out = x_slice, y_slice
+        elif self.downsample_method == DownsampleMethod.LTTB:
+            x_out, y_out = lttb_downsample(x_slice, y_slice, n)
+        else:
+            x_out, y_out = minmax_downsample(x_slice, y_slice, n)
+
+        return {
+            "x": numeric_to_iso(x_out) if self.x_is_datetime else x_out.tolist(),
+            "y": y_out.tolist(),
+        }
+
     def to_plotly_json(self) -> dict:
         x_ds, y_ds = self.downsample()
         trace: dict = copy.deepcopy(self.extra)
@@ -287,23 +328,52 @@ class Layout:
         return copy.deepcopy(self.data)
 
 
-def _serve_html_locally(html: str) -> str:
-    """Serve ``html`` from a local HTTP server and return its URL.
+def _serve_figure_locally(figure: "Figure") -> str:
+    """Serve ``figure`` from a local HTTP server and return its URL.
 
     Binds an ephemeral port on 127.0.0.1 and serves the page from memory
-    (no file written to disk). The server runs in a background daemon
-    thread for the lifetime of the process, so the URL stays loadable —
-    including on browser refresh — for as long as the program keeps running.
+    (no file written to disk). Also serves ``/downsample`` — the page's
+    zoom/pan listener (see ``Figure._dynamic_resample_js``) calls back into
+    this endpoint to re-downsample each decimated trace's full-resolution
+    data to the currently visible x-range, so zooming in reveals real detail
+    instead of an interpolation of the original fixed-size decimation.
+
+    The server runs in a background daemon thread for the lifetime of the
+    process, so the URL stays loadable — including on browser refresh — for
+    as long as the program keeps running.
     """
+    html = figure.to_html(full_html=True, include_plotlyjs="cdn", _dynamic_resample=True)
     body = html.encode("utf-8")
+    traces = list(figure.traces)
 
     class _Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802 (BaseHTTPRequestHandler naming)
+            parsed = urlparse(self.path)
+            if parsed.path == "/downsample":
+                self._serve_downsample(parsed)
+                return
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def _serve_downsample(self, parsed) -> None:
+            params = parse_qs(parsed.query)
+            try:
+                trace = traces[int(params["trace"][0])]
+                n = max(2, min(int(params.get("n", ["2000"])[0]), 50_000))
+                result = trace.resample_range(params["x0"][0], params["x1"][0], n)
+                status = 200
+            except (KeyError, IndexError, ValueError):
+                result = {}
+                status = 400
+            payload = json.dumps(result).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
 
         def log_message(self, format: str, *args: Any) -> None:
             pass  # silence default request logging to stderr
@@ -476,6 +546,8 @@ class Figure:
         self,
         full_html: bool = True,
         include_plotlyjs: Union[str, bool] = "cdn",
+        *,
+        _dynamic_resample: bool = False,
     ) -> str:
         """Render the figure to an HTML string.
 
@@ -491,6 +563,12 @@ class Figure:
             HTML string.
         """
         spec = self.to_dict()
+        resampled_indices = []
+        if _dynamic_resample:
+            for i, trace in enumerate(self.traces):
+                if trace.was_downsampled():
+                    spec["data"][i]["_phDownsample"] = True
+                    resampled_indices.append(i)
         spec_json = json.dumps(spec, allow_nan=False)
         div_id = f"fig-{id(self):x}"
 
@@ -507,11 +585,16 @@ class Figure:
         div_height = f"{height}px" if height else DEFAULT_HTML_HEIGHT
         config_json = json.dumps({"responsive": True, "scrollZoom": True})
 
+        resample_js = self._dynamic_resample_js(div_id) if resampled_indices else ""
+
         plot_call = (
             f'<div id="{div_id}" style="width:{div_width};height:{div_height};"></div>\n'
             f"<script>\n"
+            f"(function() {{\n"
             f"var spec = {spec_json};\n"
             f"Plotly.newPlot('{div_id}', spec.data, spec.layout, {config_json});\n"
+            f"{resample_js}"
+            f"}})();\n"
             f"</script>"
         )
 
@@ -546,14 +629,51 @@ class Figure:
             pass
         return f'<script src="{PLOTLYJS_CDN}"></script>'
 
+    @staticmethod
+    def _dynamic_resample_js(div_id: str) -> str:
+        """JS that re-fetches full-fidelity data for the zoomed-in x-range on every pan/zoom.
+
+        Calls back to ``/downsample`` on whatever server this page was
+        loaded from — a no-op (caught, silently ignored) when the page has
+        no such backend, e.g. a static HTML export opened directly.
+        """
+        return (
+            f"var gd = document.getElementById('{div_id}');\n"
+            "var phResampleTimer = null;\n"
+            "gd.on('plotly_relayout', function() {\n"
+            "  clearTimeout(phResampleTimer);\n"
+            "  phResampleTimer = setTimeout(function() {\n"
+            "    spec.data.forEach(function(trace, i) {\n"
+            "      if (!trace._phDownsample) return;\n"
+            "      var axisKey = 'xaxis' + (trace.xaxis || 'x').slice(1);\n"
+            "      var axis = gd.layout[axisKey];\n"
+            "      var range = axis && axis.range;\n"
+            "      if (!range) return;\n"
+            "      var url = '/downsample?trace=' + i\n"
+            "        + '&x0=' + encodeURIComponent(range[0])\n"
+            "        + '&x1=' + encodeURIComponent(range[1])\n"
+            "        + '&n=2000';\n"
+            "      fetch(url).then(function(r) { return r.json(); }).then(function(d) {\n"
+            "        if (d && d.x && d.y) { Plotly.restyle(gd, {x: [d.x], y: [d.y]}, [i]); }\n"
+            "      }).catch(function() {});\n"
+            "    });\n"
+            "  }, 150);\n"
+            "});\n"
+        )
+
     def write_html(self, file: Union[str, Path], **kwargs) -> None:
         """Write the figure to an HTML file (``full_html``/``include_plotlyjs`` kwargs supported)."""
         Path(file).write_text(self.to_html(**kwargs), encoding="utf-8")
 
     def show(self) -> "Figure":
-        """Render the figure and open it in the default web browser via a local HTTP server."""
-        html = self.to_html(full_html=True, include_plotlyjs="cdn")
-        url = _serve_html_locally(html)
+        """Render the figure and open it in the default web browser via a local HTTP server.
+
+        Zooming/panning into a decimated trace re-fetches real full-resolution
+        data for the visible range from that server, instead of just
+        interpolating the original fixed-size decimation — see
+        :func:`_serve_figure_locally`.
+        """
+        url = _serve_figure_locally(self)
         webbrowser.open(url)
         return self
 

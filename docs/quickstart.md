@@ -42,6 +42,14 @@ Traces with more than 5 000 points (`downsample_threshold`) are
 automatically decimated before being handed to Plotly.js — see
 [Downsampling](guide/downsampling.md) for how to tune this.
 
+Zooming or panning into a decimated trace looks like a real signal, not a
+decimation artifact: `fig.show()`'s local server re-downsamples just the
+visible x-range from the full-resolution data on every zoom/pan, so the
+detail you see is the real underlying data. This only happens for
+`fig.show()` — static exports (`to_html()`/`write_html()`) show the
+original fixed decimation at whatever zoom level, since there's no server
+for the page to call back into.
+
 ### The same figure with real Plotly
 
 Only the import changes — but rendering 5M raw points client-side is slow

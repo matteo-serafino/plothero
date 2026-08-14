@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `Figure.show()` now re-downsamples zoomed-in regions on the fly. Panning
+  or zooming into a decimated trace calls back to the local server for
+  fresh, full-resolution data restricted to the visible x-range, instead of
+  just interpolating the original fixed-size decimation — so the detail you
+  see when zoomed in is the real signal, not a decimation artifact. Only
+  active for `Figure.show()`; static exports (`to_html()`/`write_html()`)
+  are unaffected since there's no server to call back into.
+
+### Fixed
+
+- `to_numeric()`'s string/object-array datetime fallback assumed
+  `pandas.to_datetime` always returns nanosecond-resolution timestamps;
+  pandas >= 2.0 can return coarser resolution (e.g. microseconds)
+  depending on the input, which silently produced a 1000x unit error.
+
 ### Changed
 
 - `Figure.show()` no longer writes a temp HTML file to disk. It now serves
