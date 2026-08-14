@@ -36,6 +36,20 @@ Rust hasn't been installed yet, or the current shell hasn't picked up
 `~/.cargo/env` — install it (or re-run `source "$HOME/.cargo/env"`) and
 try again.
 
+**`could not amend shell profile: '~/.bash_profile': ... Permission denied`**
+— the rustup installer failed to add the `cargo env` line to
+`~/.bash_profile` because that file isn't owned by you (or isn't
+writable). Rust itself is still installed correctly; you just need
+`cargo env` sourced from a profile file your shell actually reads. If
+you use zsh (the macOS default), add it to `~/.zprofile` instead:
+
+```bash
+echo '. "$HOME/.cargo/env"' >> ~/.zprofile
+```
+
+Open a new terminal (or `source ~/.zprofile`) and `rustc --version`
+should work.
+
 ---
 
 ## Installation
@@ -80,6 +94,25 @@ html = fig.to_html()     # HTML string, for notebooks / dashboards
 
 `x` accepts numeric arrays, `datetime64`, or a pandas `DatetimeIndex` —
 datetime handling is automatic, same as real Plotly.
+
+The same figure built with real Plotly is identical code, just a different
+import — but rendering 5M raw points client-side is slow to pan/zoom (or
+crashes the tab entirely) without plothero's downsampling:
+
+```python
+import numpy as np
+import plotly.graph_objects as go   # <- the only line that changes
+
+t = np.linspace(0, 60, 5_000_000)  # 5M points
+y = np.sin(2 * np.pi * 1.2 * t) + 0.1 * np.random.randn(len(t))
+
+fig = go.Figure()
+fig.add_trace(go.Scatter(x=t, y=y, mode="lines", name="PPG",
+                          line=dict(color="#e41a1c", width=1)))
+fig.update_layout(title="PPG Signal", xaxis_title="Time (s)", yaxis_title="Amplitude")
+fig.show()               # opens in the default browser
+html = fig.to_html()     # HTML string, for notebooks / dashboards
+```
 
 ---
 

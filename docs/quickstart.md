@@ -36,6 +36,27 @@ Traces with more than 5 000 points (`downsample_threshold`) are
 automatically decimated before being handed to Plotly.js — see
 [Downsampling](guide/downsampling.md) for how to tune this.
 
+### The same figure with real Plotly
+
+Only the import changes — but rendering 5M raw points client-side is slow
+to pan/zoom (or crashes the tab entirely) without plothero's downsampling:
+
+```python
+import numpy as np
+import plotly.graph_objects as go   # <- the only line that changes
+
+t = np.linspace(0, 60, 5_000_000)  # 5M points
+y = np.sin(2 * np.pi * 1.2 * t) + 0.1 * np.random.randn(len(t))
+
+fig = go.Figure()
+fig.add_trace(go.Scatter(
+    x=t, y=y, mode="lines", name="PPG",
+    line=dict(color="#e41a1c", width=1),
+))
+fig.update_layout(title="PPG Signal", xaxis_title="Time (s)", yaxis_title="Amplitude")
+fig.show()
+```
+
 ## Datetime x-axes
 
 `x` accepts numeric arrays, `datetime64`, or a pandas `DatetimeIndex` —

@@ -25,3 +25,23 @@ fig.update_layout(
     yaxis_title="Amplitude (a.u.)",
 )
 fig.show()
+
+# --- the same figure built with real Plotly, for comparison ---
+# Only the import changes, but rendering 5M raw points client-side is slow
+# to pan/zoom (or crashes the tab entirely) without plothero's downsampling.
+import plotly.graph_objects as plotly_go
+
+plotly_fig = plotly_go.Figure()
+plotly_fig.add_trace(plotly_go.Scatter(
+    x=t,
+    y=ppg,
+    mode="lines",
+    name="PPG Red",
+    line=dict(color="#e41a1c", width=1),
+))
+plotly_fig.update_layout(
+    title="PPG Signal",
+    xaxis_title="Time (s)",
+    yaxis_title="Amplitude (a.u.)",
+)
+plotly_fig.show()

@@ -29,6 +29,20 @@ Rust hasn't been installed yet, or the current shell hasn't picked up
 `~/.cargo/env` — install it (or re-run `source "$HOME/.cargo/env"`) and
 try again.
 
+**`could not amend shell profile: '~/.bash_profile': ... Permission denied`**
+— the rustup installer failed to add the `cargo env` line to
+`~/.bash_profile` because that file isn't owned by you (or isn't
+writable). Rust itself is still installed correctly; you just need
+`cargo env` sourced from a profile file your shell actually reads. If
+you use zsh (the macOS default), add it to `~/.zprofile` instead:
+
+```bash
+echo '. "$HOME/.cargo/env"' >> ~/.zprofile
+```
+
+Open a new terminal (or `source ~/.zprofile`) and `rustc --version`
+should work.
+
 ## From PyPI
 
 ```bash
