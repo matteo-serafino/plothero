@@ -14,6 +14,12 @@ fig.show()  # opens in the default browser
 In Jupyter, just evaluate `fig` in a cell — `Figure` implements
 `_repr_html_` and renders inline automatically.
 
+Outside Jupyter, `show()` serves the figure from a local HTTP server
+(`http://127.0.0.1:<port>`, a random free port each call) instead of
+writing a temp file to disk. The server keeps running in the background
+for as long as your program is alive, so refreshing the browser tab still
+works.
+
 ## A large signal
 
 ```python

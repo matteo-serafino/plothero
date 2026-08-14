@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `Figure.show()` no longer writes a temp HTML file to disk. It now serves
+  the figure from an in-memory local HTTP server (`http://127.0.0.1:<port>`)
+  and opens that URL in the browser, so reloading the page still works.
+
 ### Documentation
 
 - Document how to install the Rust toolchain (`rustc` + `cargo`) via rustup,

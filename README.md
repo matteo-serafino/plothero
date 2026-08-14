@@ -132,7 +132,7 @@ Mirrors `plotly.graph_objects.Figure`:
 | `to_dict()` / `to_json()` | Plotly JSON spec. |
 | `to_html(full_html, include_plotlyjs)` | HTML string (`"cdn"` / `"inline"` / `False`). |
 | `write_html(path)` | Write the figure to an HTML file. |
-| `show()` | Open the figure in the default browser. |
+| `show()` | Serve the figure from a local HTTP server (`http://127.0.0.1:<port>`, no temp file) and open it in the default browser. |
 | `to_plotly_figure()` | Convert to a real `plotly.graph_objects.Figure` (requires `pip install plotly`). |
 
 `Figure` also implements `_repr_html_`, so it renders inline in Jupyter.

@@ -22,7 +22,7 @@ fig = go.Figure(data=[...], layout={"title": "T"})
 | `to_dict()` / `to_json()` | The Plotly JSON spec, as a dict or a JSON string. |
 | `to_html(full_html, include_plotlyjs)` | Render to an HTML string. |
 | `write_html(path)` | Write the figure straight to an HTML file. |
-| `show()` | Write a temp HTML file and open it in the default browser. |
+| `show()` | Serve the figure from a local HTTP server (`http://127.0.0.1:<port>`, no temp file) and open it in the default browser. |
 | `to_plotly_figure()` | Convert to a real `plotly.graph_objects.Figure` (requires `pip install plotly`) — useful for interop, e.g. exporting to PNG via `kaleido`. |
 
 `Figure` also implements `_repr_html_`, so it renders inline in Jupyter

@@ -25,8 +25,9 @@ from __future__ import annotations
 import copy
 import enum
 import json
-import tempfile
+import threading
 import webbrowser
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any, Optional, Union
 
@@ -286,6 +287,33 @@ class Layout:
         return copy.deepcopy(self.data)
 
 
+def _serve_html_locally(html: str) -> str:
+    """Serve ``html`` from a local HTTP server and return its URL.
+
+    Binds an ephemeral port on 127.0.0.1 and serves the page from memory
+    (no file written to disk). The server runs in a background daemon
+    thread for the lifetime of the process, so the URL stays loadable —
+    including on browser refresh — for as long as the program keeps running.
+    """
+    body = html.encode("utf-8")
+
+    class _Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802 (BaseHTTPRequestHandler naming)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *args: Any) -> None:
+            pass  # silence default request logging to stderr
+
+    server = HTTPServer(("127.0.0.1", 0), _Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    host, port = server.server_address[:2]
+    return f"http://{host}:{port}/"
+
+
 # ---------------------------------------------------------------------------
 # Figure
 # ---------------------------------------------------------------------------
@@ -523,14 +551,10 @@ class Figure:
         Path(file).write_text(self.to_html(**kwargs), encoding="utf-8")
 
     def show(self) -> "Figure":
-        """Render the figure and open it in the default web browser."""
+        """Render the figure and open it in the default web browser via a local HTTP server."""
         html = self.to_html(full_html=True, include_plotlyjs="cdn")
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".html", delete=False, encoding="utf-8"
-        ) as fh:
-            fh.write(html)
-            tmp_path = fh.name
-        webbrowser.open(f"file://{tmp_path}")
+        url = _serve_html_locally(html)
+        webbrowser.open(url)
         return self
 
     def _repr_html_(self) -> str:
