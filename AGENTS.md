@@ -1,0 +1,64 @@
+# AGENTS.md
+
+This file provides guidance to coding agents working in this repository.
+
+## What this is
+
+`plothero` is a Plotly-compatible plotting library for heavy signals: Rust core (downsampling), Python API (`plothero.graph_objects` mirrors `plotly.graph_objects`). Traces above a size threshold (default 5,000 points) are automatically decimated with a Rust-accelerated LTTB or Min/Max algorithm before being handed to Plotly.js, so multi-million-point signals still pan/zoom smoothly in the browser.
+
+## Commands
+
+```bash
+# One-time setup
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"            # maturin, pytest, pandas, plotly
+maturin develop                     # debug build of the Rust extension (fast compile)
+maturin develop --release           # optimized build — use for benchmarking
+
+# Tests
+pytest                              # full suite
+pytest -v
+pytest tests/test_downsample.py     # one file
+pytest -k datetime                  # by keyword
+
+# Docs (MkDocs + Material + mkdocstrings)
+pip install -e ".[docs]"
+mkdocs serve                        # live preview at http://127.0.0.1:8000
+mkdocs build
+```
+
+No lint/format command is configured in this repo.
+
+Rebuild with `maturin develop` any time `src/lib.rs` changes — Python changes under `plothero/` take effect immediately without a rebuild. If the Rust extension isn't built, the package still imports and works via the pure-Python fallback in `downsample.py` (same results, ~10-50x slower); check the active backend with `plothero.rust_available()`.
+
+API docs under `docs/api/` are generated from docstrings in `plothero/graph_objects.py` and `plothero/downsample.py` — edit the docstrings, not the `.md` files.
+
+## Architecture
+
+```
+src/lib.rs                  Rust: lttb_downsample, minmax_downsample (PyO3 + numpy), compiled as plothero._core
+plothero/
+├── __init__.py              Re-exports the public API
+├── graph_objects.py         Plotly-compatible Figure / Scatter / Layout
+├── subplots.py               Plotly-compatible make_subplots (multi-panel figures)
+└── downsample.py             Dispatches to plothero._core when available, else pure-Python fallback
+```
+
+Two layers, one contract: every downsampling algorithm exists twice, once in `src/lib.rs` (Rust, via PyO3) and once in `plothero/downsample.py` (`_lttb_py`/`_minmax_py`, pure Python). Both must produce identical output. `downsample.py` tries to import `plothero._core` and sets `RUST_AVAILABLE` accordingly; `lttb_downsample()`/`minmax_downsample()` branch on that flag. When changing the algorithm, change both implementations and run the test suite against both backends (before and after `maturin develop`).
+
+`graph_objects.py` implements a Plotly-compatible surface, not a Plotly wrapper. `Figure`/`Scatter`/`Layout` reimplement enough of the real `plotly.graph_objects` API (including "magic underscore" kwarg expansion, e.g. `xaxis_title=` -> `{"xaxis": {"title": ...}}`, via `NESTED_PREFIXES`/`FLAT_KEYS`) that code written for real Plotly mostly works after swapping the import. Anything not explicitly modeled is passed straight through to the Plotly.js JSON spec. `Scatter` triggers downsampling automatically once `len(x) > downsample_threshold`, calling into `downsample.py`.
+
+`subplots.py`'s `make_subplots` builds a `Figure` pre-populated with a grid of axes (row 1 = top, 1-indexed, matching Plotly convention) and reuses `graph_objects._axis_suffix` to map `(row, col)` to Plotly's `xaxis`/`xaxis2`/`xaxis3`/... naming scheme. `Figure.add_trace`/`update_xaxes`/`update_yaxes` accept `row=`/`col=` to route to a specific panel.
+
+Only `Scatter` is implemented as a trace type so far (line/marker plots, time series with automatic `datetime64`/`DatetimeIndex` handling).
+
+## Git contract
+- Commit messages follow **Conventional Commits**.
+- Signed commits: yes.
+- Co-Authored-By trailer: no.
+- **Integration:** direct-to-main, **fast-forward only**. No merge commits on `main`.
+
+## Documentation contract
+* Update the README.md when major changes have been applied
+* Update the documentation in docs folder
+* Update the `CHANGELOG.md` for the next release

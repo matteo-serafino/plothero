@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-08-14
+
+### Added
+
+- `plothero.graph_objects`: a Plotly-compatible `Figure`, `Scatter`, and
+  `Layout`. It mirrors `plotly.graph_objects` closely enough that most
+  existing `plotly` code works after swapping the import, including
+  Plotly's "magic underscore" kwarg expansion (`xaxis_title=`,
+  `line_color=`, ...) and automatic `datetime64`/`DatetimeIndex` handling
+  for `x`.
+- Rust-accelerated downsampling core (`plothero._core`, built with PyO3):
+  LTTB (`lttb_downsample`) and Min/Max (`minmax_downsample`) algorithms.
+  `Scatter` traces above `downsample_threshold` (default 5,000 points) are
+  decimated automatically before being handed to Plotly.js, keeping
+  multi-million-point signals interactive in the browser.
+- Pure-Python fallback implementations of both downsampling algorithms.
+  These run automatically when the compiled Rust extension isn't
+  available, with identical output at roughly 10-50x slower on large
+  arrays. The active backend is queryable via `plothero.rust_available()`.
+- `plothero.subplots.make_subplots` for multi-panel figures, with
+  `row`/`col`-addressed `add_trace`/`update_xaxes`/`update_yaxes`, plus
+  `shared_xaxes`/`shared_yaxes`, `horizontal_spacing`/`vertical_spacing`,
+  `column_widths`/`row_heights`, and `subplot_titles`, mirroring
+  `plotly.subplots.make_subplots`.
+- `Figure.to_html()`, `write_html()`, `show()`, `to_dict()`, `to_json()`,
+  and Jupyter inline rendering via `_repr_html_`.
+- `Figure.to_plotly_figure()` to convert to a real `plotly.graph_objects.Figure`.
+- Documentation site built with MkDocs, Material, and mkdocstrings, deployed
+  to Cloudflare Pages.
+
+[0.1.0]: https://github.com/matteo-serafino/plothero/releases/tag/v0.1.0
