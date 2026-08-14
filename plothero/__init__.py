@@ -21,6 +21,8 @@ automatically if the Rust extension has not been compiled — same results,
 just slower. Build it with ``maturin develop --release``.
 """
 
+from importlib.metadata import version as _pkg_version
+
 from plothero import graph_objects, subplots
 from plothero.graph_objects import Figure, Layout, Scatter
 from plothero.subplots import make_subplots
@@ -32,7 +34,10 @@ from plothero.downsample import (
     rust_available,
 )
 
+__version__ = _pkg_version("plothero")
+
 __all__ = [
+    "__version__",
     "graph_objects",
     "subplots",
     "Figure",
