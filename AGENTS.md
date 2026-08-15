@@ -4,7 +4,7 @@ This file provides guidance to coding agents working in this repository.
 
 ## What this is
 
-`plothero` is a Plotly-compatible plotting library for heavy signals: Rust core (downsampling), Python API (`plothero.graph_objects` mirrors `plotly.graph_objects`). Traces above a size threshold (default 5,000 points) are automatically decimated with a Rust-accelerated LTTB or Min/Max algorithm before being handed to Plotly.js, so multi-million-point signals still pan/zoom smoothly in the browser.
+`plothero` is a Plotly-compatible plotting library for heavy signals: Rust core (downsampling), Python API (`plothero.graph_objects` mirrors `plotly.graph_objects`). Traces above a size threshold (default 5,000 points) are automatically decimated with a Rust-accelerated LTTB, Min/Max, or M4 algorithm before being handed to Plotly.js, so multi-million-point signals still pan/zoom smoothly in the browser.
 
 ## Commands
 
@@ -39,7 +39,7 @@ API docs under `docs/api/` are generated from docstrings in `plothero/graph_obje
 ## Architecture
 
 ```
-src/lib.rs                  Rust: lttb_downsample, minmax_downsample (PyO3 + numpy), compiled as plothero._core
+src/lib.rs                  Rust: lttb_downsample, minmax_downsample, m4_downsample (PyO3 + numpy), compiled as plothero._core
 plothero/
 ├── __init__.py              Re-exports the public API
 ├── graph_objects.py         Plotly-compatible Figure / Scatter / Layout
@@ -47,7 +47,7 @@ plothero/
 └── downsample.py             Dispatches to plothero._core when available, else pure-Python fallback
 ```
 
-Two layers, one contract: every downsampling algorithm exists twice, once in `src/lib.rs` (Rust, via PyO3) and once in `plothero/downsample.py` (`_lttb_py`/`_minmax_py`, pure Python). Both must produce identical output. `downsample.py` tries to import `plothero._core` and sets `RUST_AVAILABLE` accordingly; `lttb_downsample()`/`minmax_downsample()` branch on that flag. When changing the algorithm, change both implementations and run the test suite against both backends (before and after `maturin develop`).
+Two layers, one contract: every downsampling algorithm exists twice, once in `src/lib.rs` (Rust, via PyO3) and once in `plothero/downsample.py` (`_lttb_py`/`_minmax_py`/`_m4_py`, pure Python). Both must produce identical output. `downsample.py` tries to import `plothero._core` and sets `RUST_AVAILABLE` accordingly; `lttb_downsample()`/`minmax_downsample()`/`m4_downsample()` branch on that flag. When changing an algorithm (or adding a new one), change both implementations and run the test suite against both backends (before and after `maturin develop`).
 
 `graph_objects.py` implements a Plotly-compatible surface, not a Plotly wrapper. `Figure`/`Scatter`/`Layout` reimplement enough of the real `plotly.graph_objects` API (including "magic underscore" kwarg expansion, e.g. `xaxis_title=` -> `{"xaxis": {"title": ...}}`, via `NESTED_PREFIXES`/`FLAT_KEYS`) that code written for real Plotly mostly works after swapping the import. Anything not explicitly modeled is passed straight through to the Plotly.js JSON spec. `Scatter` triggers downsampling automatically once `len(x) > downsample_threshold`, calling into `downsample.py`.
 

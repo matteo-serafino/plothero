@@ -5,9 +5,9 @@ Plotly-compatible plotting for heavy signals — Rust core, Python API.
 `plothero.graph_objects` mirrors `plotly.graph_objects` closely enough that
 most `Figure`/`Scatter` code works after just swapping the import. The
 difference: traces above a size threshold (default 5 000 points) are
-automatically decimated with a Rust-accelerated LTTB or Min/Max algorithm
-before being handed to Plotly.js, so a 5-million-point signal still pans and
-zooms smoothly in the browser.
+automatically decimated with a Rust-accelerated LTTB, Min/Max, or M4
+algorithm before being handed to Plotly.js, so a 5-million-point signal
+still pans and zooms smoothly in the browser.
 
 ```python
 import numpy as np
@@ -29,7 +29,7 @@ fig.show()
 - [Quickstart](quickstart.md) — build your first figure
 - [Guide → Figures and traces](guide/figures-and-traces.md) — the `Figure`/`Scatter`/`Layout` API in depth
 - [Guide → Subplots](guide/subplots.md) — multi-panel figures with `make_subplots`
-- [Guide → Downsampling](guide/downsampling.md) — how LTTB and Min/Max decimation work and when to use each
+- [Guide → Downsampling](guide/downsampling.md) — how LTTB, Min/Max, and M4 decimation work and when to use each
 - [Guide → Migrating from Plotly](guide/migrating-from-plotly.md) — what's compatible, what isn't yet
 - [API reference](api/graph-objects.md) — full parameter and method listing
 - [Development](development.md) — build the Rust extension and run the test suite
@@ -41,6 +41,7 @@ points, pan/zoom in the browser gets sluggish, and multi-million-point
 signals (biomedical waveforms, sensor logs) can hang the tab outright.
 plothero keeps the Plotly.js rendering and JSON spec you already know, but
 decimates large traces with a Rust-accelerated algorithm first — LTTB for
-smooth visual fidelity, or Min/Max to preserve peaks and troughs (important
+smooth visual fidelity, Min/Max to preserve peaks and troughs (important
 for biomedical signals where a downsampler that just skips points can hide a
-spike entirely).
+spike entirely), or M4 to preserve those same peaks and troughs while also
+keeping each bucket's boundary samples.

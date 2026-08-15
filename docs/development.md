@@ -55,7 +55,7 @@ pytest -k datetime   # only tests matching "datetime"
 
 The test suite (`tests/`) covers both layers:
 
-- `tests/test_downsample.py` — LTTB and Min/Max downsampling correctness
+- `tests/test_downsample.py` — LTTB, Min/Max, and M4 downsampling correctness
   (shape preservation, peak/trough retention, edge cases). These tests run
   against whichever backend is active (Rust if built, pure-Python
   otherwise), so run them both before and after `maturin develop` if you

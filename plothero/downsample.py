@@ -13,6 +13,7 @@ import numpy as np
 
 try:
     from plothero._core import lttb_downsample as _lttb_rs
+    from plothero._core import m4_downsample as _m4_rs
     from plothero._core import minmax_downsample as _minmax_rs
     RUST_AVAILABLE = True
 except ImportError:
@@ -25,6 +26,7 @@ class DownsampleMethod(enum.Enum):
     """Downsampling algorithm to use when rendering large traces."""
     LTTB = "lttb"       # Best visual fidelity for smooth signals
     MINMAX = "minmax"   # Preserves peaks/troughs — preferred for biomedical signals
+    M4 = "m4"           # Preserves peaks/troughs *and* bucket boundaries — twice MinMax's point cost
     NONE = "none"       # No downsampling (renders all points — use with care)
 
 
@@ -106,6 +108,39 @@ def _minmax_py(x: np.ndarray, y: np.ndarray, n_out: int):
     return np.array(out_x, dtype=np.float64), np.array(out_y, dtype=np.float64)
 
 
+def _m4_py(x: np.ndarray, y: np.ndarray, n_out: int):
+    """M4 downsampling — pure Python fallback."""
+    n = len(x)
+    if n_out == 0 or n_out >= n:
+        return x, y
+
+    n_buckets = max(n_out // 4, 1)
+    bucket_size = n / n_buckets
+
+    out_x: list = []
+    out_y: list = []
+
+    for i in range(n_buckets):
+        start = int(i * bucket_size)
+        end = min(int((i + 1) * bucket_size), n)
+        if start >= end:
+            continue
+
+        bucket_y = y[start:end]
+        first_idx = start
+        last_idx = end - 1
+        min_idx = start + int(np.argmin(bucket_y))
+        max_idx = start + int(np.argmax(bucket_y))
+
+        # Chronological order, deduplicated (a bucket with < 4 distinct
+        # samples would otherwise repeat a point, e.g. first == min).
+        for idx in sorted({first_idx, min_idx, max_idx, last_idx}):
+            out_x.append(x[idx])
+            out_y.append(y[idx])
+
+    return np.array(out_x, dtype=np.float64), np.array(out_y, dtype=np.float64)
+
+
 def lttb_downsample(x: np.ndarray, y: np.ndarray, threshold: int):
     """Downsample ``(x, y)`` to ``threshold`` points using LTTB.
 
@@ -130,6 +165,24 @@ def minmax_downsample(x: np.ndarray, y: np.ndarray, n_out: int):
     if RUST_AVAILABLE:
         return _minmax_rs(x, y, n_out)
     return _minmax_py(x, y, n_out)
+
+
+def m4_downsample(x: np.ndarray, y: np.ndarray, n_out: int):
+    """Downsample ``(x, y)`` to ~``n_out`` points using M4 decimation.
+
+    Keeps the first, last, minimum, and maximum sample of each bucket
+    (deduplicated, in chronological order) — like Min/Max, but also
+    preserving each bucket's boundary samples at up to twice the point
+    cost per bucket.
+
+    Returns ``(x_out, y_out)`` as float64 numpy arrays. Uses the compiled
+    Rust extension when available, otherwise a pure-Python fallback.
+    """
+    x = np.ascontiguousarray(x, dtype=np.float64)
+    y = np.ascontiguousarray(y, dtype=np.float64)
+    if RUST_AVAILABLE:
+        return _m4_rs(x, y, n_out)
+    return _m4_py(x, y, n_out)
 
 
 def rust_available() -> bool:

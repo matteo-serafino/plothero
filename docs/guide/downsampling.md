@@ -3,7 +3,7 @@
 Plotly.js renders every point in a trace. For a few thousand points that's
 fine; for millions, the browser tab becomes slow to pan and zoom. plothero
 decimates large traces down to `downsample_threshold` points (default
-5 000) before they ever reach Plotly.js, using one of two algorithms.
+5 000) before they ever reach Plotly.js, using one of three algorithms.
 
 ## `DownsampleMethod.MINMAX` (default)
 
@@ -15,6 +15,21 @@ would silently drop it.
 
 ```python
 go.Scatter(x=t, y=y, downsample_method=DownsampleMethod.MINMAX)
+```
+
+## `DownsampleMethod.M4`
+
+Like Min/Max, but keeps up to 4 points per bucket instead of 2: the first,
+last, minimum, and maximum sample (deduplicated, in chronological order).
+Preserves peaks and troughs the same way Min/Max does, while also keeping
+each bucket's boundary samples — useful when the shape *between* extrema
+within a bucket matters, not just the extrema themselves. Costs up to twice
+the point budget of Min/Max for the same number of buckets, so pair it with
+a correspondingly smaller `downsample_threshold` if render size matters.
+
+```python
+from plothero import DownsampleMethod
+go.Scatter(x=t, y=y, downsample_method=DownsampleMethod.M4, downsample_threshold=2_500)
 ```
 
 ## `DownsampleMethod.LTTB`

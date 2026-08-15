@@ -177,6 +177,89 @@ fn minmax_downsample<'py>(
     ))
 }
 
+/// M4 downsampling.
+///
+/// Divides the signal into `n_out / 4` buckets and keeps, from each bucket,
+/// the first, last, minimum, and maximum sample (deduplicated, in
+/// chronological order). Like MinMax this preserves peaks and troughs, but
+/// it also preserves each bucket's boundary samples — at the cost of up to
+/// twice the point budget per bucket for the same visual bucket resolution.
+///
+/// # Arguments
+/// * `x` - 1-D float64 array of x values
+/// * `y` - 1-D float64 array of y values
+/// * `n_out` - target number of output points (multiple of 4 recommended;
+///             actual output may be less if some buckets have fewer than
+///             4 distinct samples)
+///
+/// Returns (x_out, y_out).
+#[pyfunction]
+fn m4_downsample<'py>(
+    py: Python<'py>,
+    x: PyReadonlyArray1<'py, f64>,
+    y: PyReadonlyArray1<'py, f64>,
+    n_out: usize,
+) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>)> {
+    let x = x.as_slice()?;
+    let y = y.as_slice()?;
+    let n = x.len();
+
+    if n_out == 0 || n_out >= n {
+        return Ok((
+            x.to_vec().into_pyarray_bound(py),
+            y.to_vec().into_pyarray_bound(py),
+        ));
+    }
+
+    let n_buckets = (n_out / 4).max(1);
+    let bucket_size = n as f64 / n_buckets as f64;
+
+    let mut out_x = Vec::with_capacity(n_out + 4);
+    let mut out_y = Vec::with_capacity(n_out + 4);
+
+    for i in 0..n_buckets {
+        let start = (i as f64 * bucket_size) as usize;
+        let end = (((i + 1) as f64 * bucket_size) as usize).min(n);
+
+        if start >= end {
+            continue;
+        }
+
+        let first_idx = start;
+        let last_idx = end - 1;
+        let mut min_idx = start;
+        let mut max_idx = start;
+
+        for j in (start + 1)..end {
+            if y[j] < y[min_idx] {
+                min_idx = j;
+            }
+            if y[j] > y[max_idx] {
+                max_idx = j;
+            }
+        }
+
+        // Chronological order, deduplicated (a bucket with < 4 distinct
+        // samples would otherwise repeat a point, e.g. first == min).
+        let mut idxs = [first_idx, min_idx, max_idx, last_idx];
+        idxs.sort_unstable();
+        let mut prev: Option<usize> = None;
+        for &idx in idxs.iter() {
+            if prev == Some(idx) {
+                continue;
+            }
+            out_x.push(x[idx]);
+            out_y.push(y[idx]);
+            prev = Some(idx);
+        }
+    }
+
+    Ok((
+        out_x.into_pyarray_bound(py),
+        out_y.into_pyarray_bound(py),
+    ))
+}
+
 // The function name must match the last segment of `module-name` in
 // pyproject.toml ("plothero._core") — PyO3 derives the PyInit_<name> symbol
 // Python's import machinery looks for from this name, not from the crate name.
@@ -184,5 +267,6 @@ fn minmax_downsample<'py>(
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(lttb_downsample, m)?)?;
     m.add_function(wrap_pyfunction!(minmax_downsample, m)?)?;
+    m.add_function(wrap_pyfunction!(m4_downsample, m)?)?;
     Ok(())
 }

@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `DownsampleMethod.M4`: a third decimation algorithm alongside `MINMAX` and
+  `LTTB`. Like `MINMAX`, it keeps each bucket's min and max sample (so
+  peaks/troughs survive decimation), but also keeps the bucket's first and
+  last sample — up to 4 points per bucket instead of 2, deduplicated in
+  chronological order. Implemented in both `src/lib.rs` (Rust) and
+  `plothero/downsample.py` (`_m4_py`, pure-Python fallback), with the same
+  Rust/Python dispatch as the existing algorithms. Wired into
+  `Scatter.downsample()` and `Scatter.resample_range()` (so it also works
+  with `Figure.show()`'s dynamic zoom resampling), and exported as
+  `plothero.m4_downsample()` for standalone use.
 - `Figure.show()` now re-downsamples zoomed-in regions on the fly. Panning
   or zooming into a decimated trace calls back to the local server for
   fresh, full-resolution data restricted to the visible x-range, instead of

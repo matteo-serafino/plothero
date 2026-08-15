@@ -59,6 +59,17 @@ class TestScatter:
         trace = s.to_plotly_json()
         assert len(trace["x"]) == 20_000
 
+    def test_downsample_method_m4_used_end_to_end(self):
+        s = Scatter(
+            x=np.arange(20_000),
+            y=np.sin(np.arange(20_000)),
+            downsample_threshold=1_000,
+            downsample_method=DownsampleMethod.M4,
+        )
+        trace = s.to_plotly_json()
+        assert len(trace["x"]) <= 1_000
+        assert len(trace["x"]) == len(trace["y"])
+
     def test_datetime_x_round_trips_to_iso_strings(self):
         ts = pd.date_range("2024-01-01", periods=5, freq="s")
         s = Scatter(x=ts, y=[1, 2, 3, 4, 5])
@@ -102,6 +113,16 @@ class TestScatter:
         zoomed = s.resample_range("500000", "500100", n=200)
 
         assert static_window_count <= 2
+        assert len(zoomed["x"]) >= 90  # ~100 real samples exist in that window
+
+    def test_resample_range_uses_m4_when_configured(self):
+        n = 1_000_000
+        x = np.arange(n, dtype=np.float64)
+        y = np.sin(x / 1000.0)
+        s = Scatter(x=x, y=y, downsample_threshold=1_000, downsample_method=DownsampleMethod.M4)
+
+        zoomed = s.resample_range("500000", "500100", n=200)
+
         assert len(zoomed["x"]) >= 90  # ~100 real samples exist in that window
 
     def test_resample_range_numeric_bounds_order_independent(self):

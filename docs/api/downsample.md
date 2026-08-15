@@ -6,4 +6,6 @@
 
 ::: plothero.downsample.minmax_downsample
 
+::: plothero.downsample.m4_downsample
+
 ::: plothero.downsample.rust_available

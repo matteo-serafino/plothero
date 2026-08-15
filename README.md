@@ -5,9 +5,9 @@ Plotly-compatible plotting for heavy signals — Rust core, Python API.
 `plothero.graph_objects` mirrors `plotly.graph_objects` closely enough that
 most `Figure`/`Scatter` code works after just swapping the import. The
 difference: traces above a size threshold (default 5 000 points) are
-automatically decimated with a Rust-accelerated LTTB or Min/Max algorithm
-before being handed to Plotly.js, so a 5-million-point signal still pans and
-zooms smoothly in the browser.
+automatically decimated with a Rust-accelerated LTTB, Min/Max, or M4
+algorithm before being handed to Plotly.js, so a 5-million-point signal
+still pans and zooms smoothly in the browser.
 
 ---
 
@@ -159,7 +159,7 @@ real Plotly, additive only):
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `downsample_threshold` | `int` | `5000` | Downsample when `len(x) > threshold`. |
-| `downsample_method` | `DownsampleMethod` | `MINMAX` | `MINMAX` (preserves peaks/troughs — best for biomedical signals), `LTTB` (best visual fidelity for smooth signals), or `NONE`. |
+| `downsample_method` | `DownsampleMethod` | `MINMAX` | `MINMAX` (preserves peaks/troughs — best for biomedical signals), `M4` (like `MINMAX` but also keeps each bucket's first/last sample, at up to 2x the point cost), `LTTB` (best visual fidelity for smooth signals), or `NONE`. |
 
 ```python
 from plothero import DownsampleMethod
@@ -192,7 +192,7 @@ Supports `shared_xaxes`/`shared_yaxes`, `horizontal_spacing`/`vertical_spacing`,
 ### Standalone downsampling functions
 
 ```python
-from plothero import lttb_downsample, minmax_downsample
+from plothero import lttb_downsample, minmax_downsample, m4_downsample
 import numpy as np
 
 t = np.linspace(0, 10, 1_000_000, dtype=np.float64)
@@ -200,6 +200,7 @@ y = np.sin(t)
 
 t_small, y_small = lttb_downsample(t, y, threshold=2_000)
 t_small, y_small = minmax_downsample(t, y, n_out=2_000)
+t_small, y_small = m4_downsample(t, y, n_out=2_000)
 ```
 
 ### Migrating from `plotly`
@@ -222,7 +223,7 @@ supported via passthrough kwargs.
 
 ```
 plothero/
-├── src/lib.rs              Rust: lttb_downsample, minmax_downsample (PyO3 + numpy)
+├── src/lib.rs              Rust: lttb_downsample, minmax_downsample, m4_downsample (PyO3 + numpy)
 ├── Cargo.toml               Rust package (pyo3 = "0.21", numpy = "0.21")
 ├── pyproject.toml           Build: maturin >= 1.4
 └── plothero/
@@ -301,7 +302,7 @@ pytest -k datetime   # only tests matching "datetime"
 
 The test suite (`tests/`) covers both layers:
 
-- `tests/test_downsample.py` — LTTB and Min/Max downsampling correctness
+- `tests/test_downsample.py` — LTTB, Min/Max, and M4 downsampling correctness
   (shape preservation, peak/trough retention, edge cases). These tests run
   against whichever backend is active (Rust if built, pure-Python
   otherwise), so run them both before and after `maturin develop` if you

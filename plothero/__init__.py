@@ -14,9 +14,9 @@ Use it like ``plotly.graph_objects``::
     fig.show()
 
 Traces with more points than ``downsample_threshold`` (default 5 000) are
-automatically decimated with a Rust-accelerated LTTB or Min/Max algorithm
-before being handed to Plotly.js, so multi-million-point signals stay
-interactive (pan/zoom) in the browser. A pure-Python fallback is used
+automatically decimated with a Rust-accelerated LTTB, Min/Max, or M4
+algorithm before being handed to Plotly.js, so multi-million-point signals
+stay interactive (pan/zoom) in the browser. A pure-Python fallback is used
 automatically if the Rust extension has not been compiled — same results,
 just slower. Build it with ``maturin develop --release``.
 """
@@ -30,6 +30,7 @@ from plothero.downsample import (
     DEFAULT_THRESHOLD,
     DownsampleMethod,
     lttb_downsample,
+    m4_downsample,
     minmax_downsample,
     rust_available,
 )
@@ -47,6 +48,7 @@ __all__ = [
     "DownsampleMethod",
     "DEFAULT_THRESHOLD",
     "lttb_downsample",
+    "m4_downsample",
     "minmax_downsample",
     "rust_available",
 ]

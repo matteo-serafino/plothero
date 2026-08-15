@@ -38,6 +38,7 @@ from plothero.downsample import (
     DEFAULT_THRESHOLD,
     DownsampleMethod,
     lttb_downsample,
+    m4_downsample,
     minmax_downsample,
 )
 
@@ -235,6 +236,8 @@ class Scatter:
             return x, y
         if self.downsample_method == DownsampleMethod.LTTB:
             return lttb_downsample(x, y, self.downsample_threshold)
+        if self.downsample_method == DownsampleMethod.M4:
+            return m4_downsample(x, y, self.downsample_threshold)
         return minmax_downsample(x, y, self.downsample_threshold)
 
     def was_downsampled(self) -> bool:
@@ -266,6 +269,8 @@ class Scatter:
             x_out, y_out = x_slice, y_slice
         elif self.downsample_method == DownsampleMethod.LTTB:
             x_out, y_out = lttb_downsample(x_slice, y_slice, n)
+        elif self.downsample_method == DownsampleMethod.M4:
+            x_out, y_out = m4_downsample(x_slice, y_slice, n)
         else:
             x_out, y_out = minmax_downsample(x_slice, y_slice, n)
 
