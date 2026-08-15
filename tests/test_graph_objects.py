@@ -363,6 +363,41 @@ class TestFigure:
         assert ".autorange" in html
 
 
+class TestShow:
+    def test_show_does_not_block_by_default(self, monkeypatch):
+        monkeypatch.setattr("webbrowser.open", lambda url: True)
+        fig = Figure()
+        fig.add_scatter(y=[1, 2])
+        assert fig.show() is fig
+
+    def test_show_block_true_waits_until_interrupted(self, monkeypatch):
+        monkeypatch.setattr("webbrowser.open", lambda url: True)
+        waited = {}
+        monkeypatch.setattr(
+            "plothero.graph_objects._block_until_interrupted",
+            lambda: waited.setdefault("called", True),
+        )
+        fig = Figure()
+        fig.add_scatter(y=[1, 2])
+        assert fig.show(block=True) is fig
+        assert waited.get("called") is True
+
+    def test_show_prints_hint_only_when_a_trace_was_downsampled(self, monkeypatch, capsys):
+        monkeypatch.setattr("webbrowser.open", lambda url: True)
+
+        small = Figure()
+        small.add_scatter(y=[1, 2])
+        small.show()
+        assert "plothero: serving" not in capsys.readouterr().out
+
+        big = Figure()
+        big.add_scatter(x=np.arange(20_000), y=np.sin(np.arange(20_000)), downsample_threshold=1_000)
+        big.show()
+        out = capsys.readouterr().out
+        assert "plothero: serving" in out
+        assert "show(block=True)" in out
+
+
 class TestServeFigureLocally:
     def test_serves_page_and_resamples_zoomed_range(self):
         import json

@@ -337,6 +337,13 @@ class Layout:
         return copy.deepcopy(self.data)
 
 
+def _block_until_interrupted() -> None:
+    try:
+        threading.Event().wait()
+    except KeyboardInterrupt:
+        pass
+
+
 def _serve_figure_locally(figure: "Figure") -> str:
     """Serve ``figure`` from a local HTTP server and return its URL.
 
@@ -726,16 +733,40 @@ class Figure:
         """Write the figure to an HTML file (``full_html``/``include_plotlyjs`` kwargs supported)."""
         Path(file).write_text(self.to_html(**kwargs), encoding="utf-8")
 
-    def show(self) -> "Figure":
+    def show(self, block: bool = False) -> "Figure":
         """Render the figure and open it in the default web browser via a local HTTP server.
 
         Zooming/panning into a decimated trace re-fetches real full-resolution
         data for the visible range from that server, instead of just
         interpolating the original fixed-size decimation — see
         :func:`_serve_figure_locally`.
+
+        That server runs in a background thread only for as long as the
+        Python process stays alive. In a plain script, the process (and
+        the server with it) typically exits within moments of ``show()``
+        returning — long before you get around to zooming — so every
+        zoom/pan request then fails silently and falls back to whatever
+        low-resolution overview was already embedded in the page. This is
+        invisible in a REPL, notebook, or other long-running process,
+        where nothing exits until you say so.
+
+        Args:
+            block: If ``True``, block the calling thread (until Ctrl+C)
+                right after opening the browser tab, keeping the server
+                alive so dynamic resampling keeps working in a plain
+                script. Not needed in a notebook/REPL.
         """
         url = _serve_figure_locally(self)
+        if any(trace.was_downsampled() for trace in self.traces):
+            print(
+                f"plothero: serving {url} -- zooming/panning re-fetches full-resolution "
+                "data from this process, so it needs to stay running. Pass "
+                "show(block=True) to keep it alive here, or call it from a "
+                "long-running session (e.g. a notebook)."
+            )
         webbrowser.open(url)
+        if block:
+            _block_until_interrupted()
         return self
 
     def _repr_html_(self) -> str:
