@@ -16,7 +16,7 @@ fig.add_trace(go.Scatter(
     mode="lines",
     name="PPG Red",
     line=dict(color="#e41a1c", width=1),
-    downsample_method=DownsampleMethod.MINMAX,  # preserves peaks
+    downsample_method=DownsampleMethod.LTTB,  # visually closer to the raw noisy signal than MINMAX
     downsample_threshold=5_000,                 # render at most 5 000 points
 ))
 fig.update_layout(
