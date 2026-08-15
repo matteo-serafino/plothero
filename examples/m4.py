@@ -3,8 +3,8 @@
 MINMAX guarantees every bucket's min and max survive decimation, but says
 nothing about *where* those two points sit relative to the bucket's start
 and end -- at high decimation ratios on noisy data that produces a jagged,
-disconnected "comb" pattern instead of a filled band (see the PPG example
-at the repo root, which switched to LTTB specifically to avoid this).
+disconnected "comb" pattern instead of a filled band (see examples/example.py,
+which switched to LTTB specifically to avoid this).
 
 M4 keeps up to two more points per bucket -- the first and last sample --
 so consecutive buckets connect through their shared boundary instead of
@@ -44,6 +44,6 @@ fig.update_layout(
 )
 
 print(f"{n:,} raw points decimated to <=5,000 -- compare the noise texture "
-      "here to examples/minmax.py's spiky-signal case, or to the repo-root "
-      "example.py (same signal, LTTB instead).")
+      "here to examples/minmax.py's spiky-signal case, or to "
+      "examples/example.py (same signal, LTTB instead).")
 fig.show()

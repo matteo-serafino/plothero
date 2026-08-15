@@ -1,4 +1,5 @@
 import numpy as np
+import plotly.graph_objects as plotly_go
 
 import plothero.graph_objects as go
 from plothero import DownsampleMethod, rust_available
@@ -30,8 +31,6 @@ fig.show()
 # --- the same figure built with real Plotly, for comparison ---
 # Only the import changes, but rendering 5M raw points client-side is slow
 # to pan/zoom (or crashes the tab entirely) without plothero's downsampling.
-import plotly.graph_objects as plotly_go
-
 plotly_fig = plotly_go.Figure()
 plotly_fig.add_trace(plotly_go.Scatter(
     x=t,
