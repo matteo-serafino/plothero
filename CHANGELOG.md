@@ -16,15 +16,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   see when zoomed in is the real signal, not a decimation artifact. Only
   active for `Figure.show()`; static exports (`to_html()`/`write_html()`)
   are unaffected since there's no server to call back into.
-- `Figure.show(block=True)` blocks the calling thread (until Ctrl+C) right
-  after opening the browser tab. The dynamic-resample server above only
-  runs for as long as the Python process stays alive; in a plain script
-  the process exits within moments of `show()` returning, so the server
-  dies before you get a chance to zoom, and every zoom/pan then silently
-  falls back to the low-resolution overview already embedded in the page.
-  `show()` now also prints a one-line note pointing at `block=True`
-  whenever a trace was actually downsampled. Not needed in a notebook/REPL,
-  where the process already stays alive on its own.
+- The dynamic-resample server's thread is no longer a daemon, so it now
+  keeps the Python process itself alive for as long as it runs. Previously,
+  a plain script's process would exit within moments of `show()`
+  returning — long before you got a chance to zoom — silently killing the
+  server and making every zoom/pan fall back to the low-resolution
+  overview already embedded in the page. `show()` now also prints a
+  one-line note whenever a trace was actually downsampled, since the
+  process staying alive (until Ctrl+C) is otherwise easy to miss. Has no
+  effect in a notebook/REPL, whose process was already going to stay alive
+  on its own. `_serve_figure_locally()` (internal) now returns
+  `(url, server)` instead of just `url`, so callers can `server.shutdown()`
+  it early if needed.
 
 ### Fixed
 

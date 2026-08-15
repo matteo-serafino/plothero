@@ -25,12 +25,7 @@ fig.update_layout(
     yaxis_title="Amplitude (a.u.)",
 )
 
-# block=True keeps this process (and its local server) alive so that
-# zooming/panning can keep re-fetching full-resolution data -- otherwise
-# the server dies the moment this script finishes, silently making zoom
-# fall back to the low-resolution overview already embedded in the page.
-# Zoom around, then press Ctrl+C here to move on to the comparison below.
-fig.show(block=True)
+fig.show()
 
 # --- the same figure built with real Plotly, for comparison ---
 # Only the import changes, but rendering 5M raw points client-side is slow
@@ -51,3 +46,7 @@ plotly_fig.update_layout(
     yaxis_title="Amplitude (a.u.)",
 )
 plotly_fig.show()
+
+# fig.show()'s local server keeps this script running after both tabs have
+# opened, so that zooming/panning into the plothero figure keeps working --
+# see Figure.show()'s docstring. Press Ctrl+C once you're done exploring.

@@ -364,26 +364,24 @@ class TestFigure:
 
 
 class TestShow:
-    def test_show_does_not_block_by_default(self, monkeypatch):
-        monkeypatch.setattr("webbrowser.open", lambda url: True)
+    def _stub_server(self, monkeypatch, url="http://127.0.0.1:9999/"):
+        monkeypatch.setattr("webbrowser.open", lambda u: True)
+        monkeypatch.setattr(
+            "plothero.graph_objects._serve_figure_locally",
+            lambda figure: (url, None),
+        )
+
+    def test_show_opens_browser_and_returns_self(self, monkeypatch):
+        opened = {}
+        self._stub_server(monkeypatch, url="http://127.0.0.1:9999/")
+        monkeypatch.setattr("webbrowser.open", lambda url: opened.setdefault("url", url))
         fig = Figure()
         fig.add_scatter(y=[1, 2])
         assert fig.show() is fig
-
-    def test_show_block_true_waits_until_interrupted(self, monkeypatch):
-        monkeypatch.setattr("webbrowser.open", lambda url: True)
-        waited = {}
-        monkeypatch.setattr(
-            "plothero.graph_objects._block_until_interrupted",
-            lambda: waited.setdefault("called", True),
-        )
-        fig = Figure()
-        fig.add_scatter(y=[1, 2])
-        assert fig.show(block=True) is fig
-        assert waited.get("called") is True
+        assert opened["url"] == "http://127.0.0.1:9999/"
 
     def test_show_prints_hint_only_when_a_trace_was_downsampled(self, monkeypatch, capsys):
-        monkeypatch.setattr("webbrowser.open", lambda url: True)
+        self._stub_server(monkeypatch)
 
         small = Figure()
         small.add_scatter(y=[1, 2])
@@ -395,7 +393,7 @@ class TestShow:
         big.show()
         out = capsys.readouterr().out
         assert "plothero: serving" in out
-        assert "show(block=True)" in out
+        assert "Ctrl+C" in out
 
 
 class TestServeFigureLocally:
@@ -411,18 +409,20 @@ class TestServeFigureLocally:
         fig = Figure()
         fig.add_trace(Scatter(x=x, y=y, downsample_threshold=1_000, downsample_method=DownsampleMethod.MINMAX))
 
-        url = _serve_figure_locally(fig)
+        url, server = _serve_figure_locally(fig)
+        try:
+            with urllib.request.urlopen(url, timeout=5) as resp:
+                html = resp.read().decode()
+            assert "_phDownsample" in html
+            assert "plotly_relayout" in html
+            assert "phOriginal" in html
+            assert "autorange" in html
 
-        with urllib.request.urlopen(url, timeout=5) as resp:
-            html = resp.read().decode()
-        assert "_phDownsample" in html
-        assert "plotly_relayout" in html
-        assert "phOriginal" in html
-        assert "autorange" in html
-
-        with urllib.request.urlopen(f"{url}downsample?trace=0&x0=100000&x1=100100&n=200", timeout=5) as resp:
-            data = json.loads(resp.read())
-        assert len(data["x"]) >= 90  # ~100 real samples in that 100-unit window
+            with urllib.request.urlopen(f"{url}downsample?trace=0&x0=100000&x1=100100&n=200", timeout=5) as resp:
+                data = json.loads(resp.read())
+            assert len(data["x"]) >= 90  # ~100 real samples in that 100-unit window
+        finally:
+            server.shutdown()
 
     def test_downsample_endpoint_rejects_bad_trace_index(self):
         import urllib.error
@@ -432,8 +432,28 @@ class TestServeFigureLocally:
 
         fig = Figure()
         fig.add_scatter(y=[1, 2, 3])
-        url = _serve_figure_locally(fig)
+        url, server = _serve_figure_locally(fig)
+        try:
+            with pytest.raises(urllib.error.HTTPError) as exc_info:
+                urllib.request.urlopen(f"{url}downsample?trace=99&x0=0&x1=1&n=10", timeout=5)
+            assert exc_info.value.code == 400
+        finally:
+            server.shutdown()
 
-        with pytest.raises(urllib.error.HTTPError) as exc_info:
-            urllib.request.urlopen(f"{url}downsample?trace=99&x0=0&x1=1&n=10", timeout=5)
-        assert exc_info.value.code == 400
+    def test_server_thread_is_not_a_daemon(self):
+        # A daemon thread here would let the process exit (and silently
+        # kill the server) while a plain script still has statements left
+        # to run after show() -- see Figure.show()'s docstring.
+        import threading
+
+        from plothero.graph_objects import _serve_figure_locally
+
+        fig = Figure()
+        fig.add_scatter(y=[1, 2, 3])
+        before = set(threading.enumerate())
+        _url, server = _serve_figure_locally(fig)
+        try:
+            new_threads = set(threading.enumerate()) - before
+            assert new_threads and all(not t.daemon for t in new_threads)
+        finally:
+            server.shutdown()

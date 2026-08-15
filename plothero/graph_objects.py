@@ -337,15 +337,8 @@ class Layout:
         return copy.deepcopy(self.data)
 
 
-def _block_until_interrupted() -> None:
-    try:
-        threading.Event().wait()
-    except KeyboardInterrupt:
-        pass
-
-
-def _serve_figure_locally(figure: "Figure") -> str:
-    """Serve ``figure`` from a local HTTP server and return its URL.
+def _serve_figure_locally(figure: "Figure") -> tuple[str, ThreadingHTTPServer]:
+    """Serve ``figure`` from a local HTTP server; returns ``(url, server)``.
 
     Binds an ephemeral port on 127.0.0.1 and serves the page from memory
     (no file written to disk). Also serves ``/downsample`` — the page's
@@ -354,9 +347,14 @@ def _serve_figure_locally(figure: "Figure") -> str:
     data to the currently visible x-range, so zooming in reveals real detail
     instead of an interpolation of the original fixed-size decimation.
 
-    The server runs in a background daemon thread for the lifetime of the
-    process, so the URL stays loadable — including on browser refresh — for
-    as long as the program keeps running.
+    The server's thread is deliberately *not* a daemon: Python won't exit
+    the process while a non-daemon thread is still running, so the server
+    (and the URL) stays alive for as long as anything is left to do in the
+    program — including a plain script's remaining statements — instead of
+    dying the instant the last line runs, which would otherwise silently
+    break zooming before anyone gets a chance to use it. Call
+    ``server.shutdown()`` to stop it early (e.g. in tests, to avoid leaving
+    a live thread past the test that started it).
     """
     html = figure.to_html(full_html=True, include_plotlyjs="cdn", _dynamic_resample=True)
     body = html.encode("utf-8")
@@ -395,9 +393,9 @@ def _serve_figure_locally(figure: "Figure") -> str:
             pass  # silence default request logging to stderr
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever).start()
     host, port = server.server_address[:2]
-    return f"http://{host}:{port}/"
+    return f"http://{host}:{port}/", server
 
 
 # ---------------------------------------------------------------------------
@@ -733,7 +731,7 @@ class Figure:
         """Write the figure to an HTML file (``full_html``/``include_plotlyjs`` kwargs supported)."""
         Path(file).write_text(self.to_html(**kwargs), encoding="utf-8")
 
-    def show(self, block: bool = False) -> "Figure":
+    def show(self) -> "Figure":
         """Render the figure and open it in the default web browser via a local HTTP server.
 
         Zooming/panning into a decimated trace re-fetches real full-resolution
@@ -741,32 +739,21 @@ class Figure:
         interpolating the original fixed-size decimation — see
         :func:`_serve_figure_locally`.
 
-        That server runs in a background thread only for as long as the
-        Python process stays alive. In a plain script, the process (and
-        the server with it) typically exits within moments of ``show()``
-        returning — long before you get around to zooming — so every
-        zoom/pan request then fails silently and falls back to whatever
-        low-resolution overview was already embedded in the page. This is
-        invisible in a REPL, notebook, or other long-running process,
-        where nothing exits until you say so.
-
-        Args:
-            block: If ``True``, block the calling thread (until Ctrl+C)
-                right after opening the browser tab, keeping the server
-                alive so dynamic resampling keeps working in a plain
-                script. Not needed in a notebook/REPL.
+        That server's thread is not a daemon, so it keeps the Python process
+        itself alive for as long as it runs. In a plain script this means
+        the program won't exit at its last line while the server is still
+        up — press Ctrl+C (or close the terminal) once you're done zooming.
+        This has no visible effect in a notebook/REPL, whose process was
+        already going to stay alive on its own.
         """
-        url = _serve_figure_locally(self)
+        url, _server = _serve_figure_locally(self)
         if any(trace.was_downsampled() for trace in self.traces):
             print(
-                f"plothero: serving {url} -- zooming/panning re-fetches full-resolution "
-                "data from this process, so it needs to stay running. Pass "
-                "show(block=True) to keep it alive here, or call it from a "
-                "long-running session (e.g. a notebook)."
+                f"plothero: serving {url} -- this process will keep running so "
+                "zooming/panning can keep re-fetching full-resolution data. "
+                "Press Ctrl+C to stop."
             )
         webbrowser.open(url)
-        if block:
-            _block_until_interrupted()
         return self
 
     def _repr_html_(self) -> str:
