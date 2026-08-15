@@ -45,6 +45,15 @@ PLOTLYJS_CDN = "https://cdn.plot.ly/plotly-2.35.2.min.js"
 DEFAULT_HTML_WIDTH = "100%"
 DEFAULT_HTML_HEIGHT = "600px"
 
+# Point budget for a single zoomed-in /downsample fetch. Deliberately much
+# higher than a trace's static downsample_threshold (which sizes the
+# initial full-range view): a zoomed-in fetch only covers a slice of the
+# timeline, so it can afford far more points, and the extra density is
+# what makes noisy signals read as a filled band instead of a jagged
+# comb. resample_range() already returns the exact raw slice untouched
+# when it has fewer than this many points, so tight zooms show real data.
+DYNAMIC_RESAMPLE_POINTS = 20_000
+
 # Keys under which Plotly's "magic underscore" notation nests remaining
 # segments, e.g. xaxis_title -> {"xaxis": {"title": ...}}.
 NESTED_PREFIXES = (
@@ -568,7 +577,6 @@ class Figure:
             for i, trace in enumerate(self.traces):
                 if trace.was_downsampled():
                     spec["data"][i]["_phDownsample"] = True
-                    spec["data"][i]["_phThreshold"] = trace.downsample_threshold
                     resampled_indices.append(i)
         spec_json = json.dumps(spec, allow_nan=False)
         div_id = f"fig-{id(self):x}"
@@ -690,7 +698,7 @@ class Figure:
             "        console.warn('[plothero] no range on', axisKey, '-- skipping resample for trace', i);\n"
             "        return;\n"
             "      }\n"
-            "      var n = trace._phThreshold || 2000;\n"
+            f"      var n = {DYNAMIC_RESAMPLE_POINTS};\n"
             "      var url = '/downsample?trace=' + i\n"
             "        + '&x0=' + encodeURIComponent(range[0])\n"
             "        + '&x1=' + encodeURIComponent(range[1])\n"

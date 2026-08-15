@@ -29,6 +29,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   now cached client-side at page load, and resetting/zooming back out
   (double-click, "reset axes") restores them instead of being stuck on
   whatever the last zoomed-in `/downsample` fetch narrowed the trace to.
+- Zooming into a decimated trace requested only as many points as the
+  trace's static `downsample_threshold` (e.g. 5,000), which is sized for
+  the *full* 60-second view — nowhere near enough to reproduce the dense,
+  overlapping-line look of noisy raw data once you're zoomed into a
+  narrow window with far more real samples to spare. The zoomed-in fetch
+  now requests a much larger, fixed point budget (20,000) independent of
+  the static threshold, so zooming in visibly recovers real detail instead
+  of showing the same low-density decimation just stretched out.
 - `to_numeric()`'s string/object-array datetime fallback assumed
   `pandas.to_datetime` always returns nanosecond-resolution timestamps;
   pandas >= 2.0 can return coarser resolution (e.g. microseconds)

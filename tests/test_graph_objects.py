@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from plothero import DownsampleMethod
-from plothero.graph_objects import Figure, Layout, Scatter, expand_underscore
+from plothero.graph_objects import DYNAMIC_RESAMPLE_POINTS, Figure, Layout, Scatter, expand_underscore
 
 
 class TestScatter:
@@ -345,11 +345,15 @@ class TestFigure:
         assert "height:600px;" in fragment
         assert "<style>" not in fragment
 
-    def test_to_html_dynamic_resample_includes_per_trace_threshold(self):
+    def test_to_html_dynamic_resample_uses_generous_zoom_point_budget(self):
+        # The zoom fetch's point count is decoupled from the trace's static
+        # downsample_threshold (which only sizes the initial full view) --
+        # a zoomed-in fetch covers a slice of the timeline, so it can and
+        # should request far more points to look like real data.
         fig = Figure()
-        fig.add_scatter(x=np.arange(20_000), y=np.sin(np.arange(20_000)), downsample_threshold=5_000)
+        fig.add_scatter(x=np.arange(20_000), y=np.sin(np.arange(20_000)), downsample_threshold=1_000)
         html = fig.to_html(_dynamic_resample=True)
-        assert '"_phThreshold": 5000' in html
+        assert f"var n = {DYNAMIC_RESAMPLE_POINTS};" in html
 
     def test_to_html_dynamic_resample_js_has_original_cache_and_reset_detection(self):
         fig = Figure()
