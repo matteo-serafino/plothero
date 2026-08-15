@@ -16,9 +16,14 @@ In Jupyter, just evaluate `fig` in a cell — `Figure` implements
 
 Outside Jupyter, `show()` serves the figure from a local HTTP server
 (`http://127.0.0.1:<port>`, a random free port each call) instead of
-writing a temp file to disk. The server keeps running in the background
-for as long as your program is alive, so refreshing the browser tab still
-works.
+writing a temp file to disk. The server runs on a background thread that
+keeps your program itself alive for as long as it's serving — so in a
+plain script, `show()` won't let the script exit at its last line while a
+tab is still open; press <kbd>Ctrl+C</kbd> once you're done with it. This
+is invisible in a notebook or REPL, whose process was already staying
+alive on its own. It matters most for the dynamic zoom re-downsampling
+described below, which needs that server to still be running by the time
+you actually zoom.
 
 ## A large signal
 

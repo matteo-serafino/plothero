@@ -61,6 +61,23 @@ back into. Static exports (`to_html()`, `write_html()`, `_repr_html_` in
 Jupyter) render the original fixed decimation at every zoom level — there's
 no backend for the page to ask for more detail.
 
+### The server needs the process to stay alive
+
+That local server runs on a background thread for as long as the Python
+process does — it isn't a separate, independent process. `show()` runs that
+thread as a *non-daemon* thread specifically so that Python won't exit while
+it's still serving, but that only helps for as long as something is running.
+In a notebook or REPL this is invisible, since the process was already going
+to stay alive on its own. In a plain script, it means the script won't exit
+at its last line while a `show()`-served tab is still open — you'll need to
+press <kbd>Ctrl+C</kbd> (or close the terminal) once you're done zooming.
+
+If you instead see zoom/pan silently stop working and fall back to the
+original fixed decimation, check the browser console for `net::ERR_CONNECTION_REFUSED`
+on `/downsample` requests — it means the process that was serving the page
+is no longer running (e.g. it was interrupted, killed, or the terminal was
+closed), taking the server down with it.
+
 ## Standalone functions
 
 The downsampling functions are also directly importable, independent of

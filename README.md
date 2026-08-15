@@ -137,6 +137,14 @@ Mirrors `plotly.graph_objects.Figure`:
 
 `Figure` also implements `_repr_html_`, so it renders inline in Jupyter.
 
+`show()`'s server runs on a background thread that keeps the Python
+process itself alive for as long as it's serving — in a plain script this
+means the script won't exit at its last line while a tab is still open
+(press <kbd>Ctrl+C</kbd> once you're done). This matters most for zooming
+into a decimated trace, which re-fetches full-resolution data from that
+same server on every pan/zoom — see
+[Downsampling → dynamic re-downsampling on zoom](docs/guide/downsampling.md#dynamic-re-downsampling-on-zoom-figureshow-only).
+
 ### `plothero.graph_objects.Scatter`
 
 Accepts the same keywords as `plotly.graph_objects.Scatter` — `x`, `y`,
