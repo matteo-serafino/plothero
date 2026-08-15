@@ -19,6 +19,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `Figure.show()` now fills the browser viewport by default (matching real
+  Plotly's `default_width`/`default_height="100%"` behavior), instead of
+  being pinned to a fixed 600px-tall box. Explicit `layout.width`/
+  `layout.height` are still respected; the `to_html(full_html=False)`
+  fragment path (Jupyter/embedding) keeps its previous fixed-height default.
+- Zooming into a decimated trace via `Figure.show()` no longer permanently
+  loses the original full-range data. The original decimated x/y arrays are
+  now cached client-side at page load, and resetting/zooming back out
+  (double-click, "reset axes") restores them instead of being stuck on
+  whatever the last zoomed-in `/downsample` fetch narrowed the trace to.
 - `to_numeric()`'s string/object-array datetime fallback assumed
   `pandas.to_datetime` always returns nanosecond-resolution timestamps;
   pandas >= 2.0 can return coarser resolution (e.g. microseconds)

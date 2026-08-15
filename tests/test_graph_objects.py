@@ -313,6 +313,51 @@ class TestFigure:
         fig.to_html(_dynamic_resample=True)
         assert "_phDownsample" not in fig.to_dict()["data"][0]
 
+    def test_to_html_full_document_fills_viewport_by_default(self):
+        fig = Figure()
+        fig.add_scatter(y=[1, 2])
+        html = fig.to_html()
+        assert "height:100%;" in html
+        assert "600px" not in html
+        assert "html, body { margin: 0; padding: 0; height: 100%; }" in html
+
+    def test_to_html_full_document_respects_explicit_height(self):
+        fig = Figure()
+        fig.add_scatter(y=[1, 2])
+        fig.update_layout(height=400)
+        html = fig.to_html()
+        assert "height:400px;" in html
+        assert "html, body { margin: 0; padding: 0; height: 100%; }" not in html
+
+    def test_to_html_full_document_respects_explicit_width_only(self):
+        fig = Figure()
+        fig.add_scatter(y=[1, 2])
+        fig.update_layout(width=500)
+        html = fig.to_html()
+        assert "width:500px;" in html
+        assert "height:100%;" in html
+        assert "html, body { margin: 0; padding: 0; height: 100%; }" in html
+
+    def test_to_html_fragment_default_height_unchanged(self):
+        fig = Figure()
+        fig.add_scatter(y=[1, 2])
+        fragment = fig.to_html(full_html=False)
+        assert "height:600px;" in fragment
+        assert "<style>" not in fragment
+
+    def test_to_html_dynamic_resample_includes_per_trace_threshold(self):
+        fig = Figure()
+        fig.add_scatter(x=np.arange(20_000), y=np.sin(np.arange(20_000)), downsample_threshold=5_000)
+        html = fig.to_html(_dynamic_resample=True)
+        assert '"_phThreshold": 5000' in html
+
+    def test_to_html_dynamic_resample_js_has_original_cache_and_reset_detection(self):
+        fig = Figure()
+        fig.add_scatter(x=np.arange(20_000), y=np.sin(np.arange(20_000)), downsample_threshold=1_000)
+        html = fig.to_html(_dynamic_resample=True)
+        assert "phOriginal" in html
+        assert ".autorange" in html
+
 
 class TestServeFigureLocally:
     def test_serves_page_and_resamples_zoomed_range(self):
@@ -333,6 +378,8 @@ class TestServeFigureLocally:
             html = resp.read().decode()
         assert "_phDownsample" in html
         assert "plotly_relayout" in html
+        assert "phOriginal" in html
+        assert "autorange" in html
 
         with urllib.request.urlopen(f"{url}downsample?trace=0&x0=100000&x1=100100&n=200", timeout=5) as resp:
             data = json.loads(resp.read())

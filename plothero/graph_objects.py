@@ -568,6 +568,7 @@ class Figure:
             for i, trace in enumerate(self.traces):
                 if trace.was_downsampled():
                     spec["data"][i]["_phDownsample"] = True
+                    spec["data"][i]["_phThreshold"] = trace.downsample_threshold
                     resampled_indices.append(i)
         spec_json = json.dumps(spec, allow_nan=False)
         div_id = f"fig-{id(self):x}"
@@ -582,7 +583,12 @@ class Figure:
         width = spec["layout"].get("width")
         height = spec["layout"].get("height")
         div_width = f"{width}px" if width else DEFAULT_HTML_WIDTH
-        div_height = f"{height}px" if height else DEFAULT_HTML_HEIGHT
+        # A full HTML document fills the browser viewport by default, like
+        # real Plotly's fig.show() does; a fragment (Jupyter/_repr_html_)
+        # keeps a fixed-height box since it has no <head> to anchor a
+        # percentage-height chain to.
+        fill_height = full_html and height is None
+        div_height = f"{height}px" if height else ("100%" if full_html else DEFAULT_HTML_HEIGHT)
         config_json = json.dumps({"responsive": True, "scrollZoom": True})
 
         resample_js = self._dynamic_resample_js(div_id) if resampled_indices else ""
@@ -605,12 +611,19 @@ class Figure:
                 return f"{plotlyjs_tag}\n{plot_call}"
             return plot_call
 
+        viewport_style = (
+            "  <style>\n"
+            "    html, body { margin: 0; padding: 0; height: 100%; }\n"
+            "  </style>\n"
+        ) if fill_height else ""
+
         return (
             "<!DOCTYPE html>\n"
             "<html>\n"
             "<head>\n"
             '  <meta charset="utf-8">\n'
             f"  {plotlyjs_tag}\n"
+            f"{viewport_style}"
             "</head>\n"
             "<body>\n"
             f"  {plot_call}\n"
@@ -638,10 +651,25 @@ class Figure:
         (visible in DevTools) rather than failing silently, since a static
         HTML export opened directly (no such backend) is a legitimate case
         where these calls are expected to fail.
+
+        Plotly.newPlot() does not clone trace data, so ``spec.data[i]`` and
+        ``gd.data[i]`` are the same object; Plotly.restyle() overwrites its
+        ``.x``/``.y`` in place. A copy of each downsampled trace's original
+        arrays is snapshotted right after the initial plot renders so that
+        resetting/zooming back out (reported by Plotly as
+        ``evt['xaxis.autorange'] === true``, not a numeric range) can
+        restore the original view instead of being stuck on the last
+        zoomed-in fetch.
         """
         return (
             f"var gd = document.getElementById('{div_id}');\n"
             f"console.info('[plothero] dynamic resample armed for div', '{div_id}');\n"
+            "var phOriginal = {};\n"
+            "spec.data.forEach(function(trace, i) {\n"
+            "  if (trace._phDownsample) {\n"
+            "    phOriginal[i] = {x: trace.x.slice(), y: trace.y.slice()};\n"
+            "  }\n"
+            "});\n"
             "var phResampleTimer = null;\n"
             "gd.on('plotly_relayout', function(evt) {\n"
             "  console.debug('[plothero] plotly_relayout fired', evt);\n"
@@ -650,16 +678,23 @@ class Figure:
             "    spec.data.forEach(function(trace, i) {\n"
             "      if (!trace._phDownsample) return;\n"
             "      var axisKey = 'xaxis' + (trace.xaxis || 'x').slice(1);\n"
+            "      var orig = phOriginal[i];\n"
+            "      if (orig && evt[axisKey + '.autorange'] === true) {\n"
+            "        console.debug('[plothero] axes reset -- restoring original', orig.x.length, 'points for trace', i);\n"
+            "        Plotly.restyle(gd, {x: [orig.x], y: [orig.y]}, [i]);\n"
+            "        return;\n"
+            "      }\n"
             "      var axis = gd.layout[axisKey];\n"
             "      var range = axis && axis.range;\n"
             "      if (!range) {\n"
             "        console.warn('[plothero] no range on', axisKey, '-- skipping resample for trace', i);\n"
             "        return;\n"
             "      }\n"
+            "      var n = trace._phThreshold || 2000;\n"
             "      var url = '/downsample?trace=' + i\n"
             "        + '&x0=' + encodeURIComponent(range[0])\n"
             "        + '&x1=' + encodeURIComponent(range[1])\n"
-            "        + '&n=2000';\n"
+            "        + '&n=' + n;\n"
             "      console.debug('[plothero] fetching', url);\n"
             "      fetch(url).then(function(r) {\n"
             "        if (!r.ok) { throw new Error('HTTP ' + r.status); }\n"
