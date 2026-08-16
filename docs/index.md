@@ -2,6 +2,10 @@
 
 Plotly-compatible plotting for heavy signals — Rust core, Python API.
 
+plothero is not a replacement for Plotly. It's a drop-in for the specific
+case where your traces are too large for Plotly.js to pan and zoom
+smoothly. For everything else, use Plotly directly.
+
 `plothero.graph_objects` mirrors `plotly.graph_objects` closely enough that
 most `Figure`/`Scatter` code works after just swapping the import. The
 difference: traces above a size threshold (default 5 000 points) are
