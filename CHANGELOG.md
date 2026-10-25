@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Project logo now has a transparent background, so it blends with the docs
+  website theme.
+
 ## [0.3.0] - 2026-09-19
 
 ### Added
