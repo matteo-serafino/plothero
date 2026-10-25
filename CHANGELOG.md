@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   and favicon for the docs website (assets in `docs/assets/`).
 - Docs website colors now match the logo (blue `#2f5fb3`, orange `#ffaa00`).
 
+### Changed
+
+- Docs website moved to https://plothero.matteoserafino.com.
+
 ## [0.2.0] - 2026-08-16
 
 ### Added
