@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-09-19
+
+### Added
+
+- Project logo in the README and on the docs home page, plus a header logo
+  and favicon for the docs website (assets in `docs/assets/`).
+- Docs website colors now match the logo (blue `#2f5fb3`, orange `#ffaa00`).
+
 ## [0.2.0] - 2026-08-16
 
 ### Added

@@ -1,4 +1,6 @@
-# plothero
+<p align="center">
+  <img src="docs/assets/logo.png" alt="plothero" width="480">
+</p>
 
 Plotly-compatible plotting for heavy signals — Rust core, Python API.
 

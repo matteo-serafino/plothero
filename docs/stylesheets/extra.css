@@ -1,0 +1,13 @@
+/* Brand colors from the plothero logo */
+:root {
+  --md-primary-fg-color: #2f5fb3;
+  --md-primary-fg-color--light: #5a82c8;
+  --md-primary-fg-color--dark: #234a8c;
+  --md-accent-fg-color: #ffaa00;
+  --md-accent-fg-color--transparent: rgba(255, 170, 0, 0.1);
+}
+
+/* Lighter blue for links so they stay readable on the dark background */
+[data-md-color-scheme="slate"] {
+  --md-typeset-a-color: #7fa3e0;
+}
