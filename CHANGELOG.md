@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `Bar` and `Heatmap` trace types in `plothero.graph_objects`, with
+  `Figure.add_bar`/`Figure.add_heatmap` shortcuts. Both support
+  magic-underscore kwargs, passthrough of unmodeled keywords, and
+  `row=`/`col=` placement in `make_subplots` figures. They are never
+  downsampled. `add_trace` and dict-based construction dispatch on `"type"`.
 - Project logo in the README and on the docs home page, plus a header logo
   and favicon for the docs website (assets in `docs/assets/`).
 - Docs website colors now match the logo (blue `#2f5fb3`, orange `#ffaa00`).

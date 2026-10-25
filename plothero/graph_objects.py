@@ -1,4 +1,4 @@
-"""Plotly-compatible graph objects: ``Figure``, ``Scatter``, ``Layout``.
+"""Plotly-compatible graph objects: ``Figure``, ``Scatter``, ``Bar``, ``Heatmap``, ``Layout``.
 
 Mirrors the ``plotly.graph_objects`` API surface closely enough that most
 code written for it works unchanged after swapping the import::
@@ -294,14 +294,132 @@ class Scatter:
         return f"Scatter(name={self.name!r}, mode={self.mode!r}, n={len(self.y)})"
 
 
-def _trace_from_dict(spec: dict) -> Scatter:
+class Bar:
+    """Plotly-compatible bar trace.
+
+    Accepts the same keyword arguments as ``plotly.graph_objects.Bar``
+    (``x``, ``y``, ``name``, ``orientation``, ``marker``, ``text``,
+    ``hovertemplate``, magic-underscore shortcuts such as
+    ``marker_color=``, ...). Unrecognised keywords are passed straight
+    through to the Plotly.js trace spec.
+
+    Unlike :class:`Scatter`, values are passed through as-is (no numeric /
+    datetime coercion or downsampling) since bar traces are typically
+    categorical.
+    """
+
+    type = "bar"
+
+    def __init__(
+        self,
+        x=None,
+        y=None,
+        name: Optional[str] = None,
+        orientation: Optional[str] = None,
+        **kwargs,
+    ):
+        if x is None and y is None:
+            raise ValueError("Bar requires 'x' and/or 'y'")
+
+        self.x = x
+        self.y = y
+        self.name = name
+        self.orientation = orientation
+        self.extra = expand_underscore(kwargs)
+
+    def was_downsampled(self) -> bool:
+        """Always ``False``: Bar traces are never downsampled."""
+        return False
+
+    def to_plotly_json(self) -> dict:
+        trace: dict = copy.deepcopy(self.extra)
+        trace["type"] = self.type
+        if self.x is not None:
+            trace["x"] = to_plotly_json(self.x)
+        if self.y is not None:
+            trace["y"] = to_plotly_json(self.y)
+        if self.name is not None:
+            trace["name"] = self.name
+        if self.orientation is not None:
+            trace["orientation"] = self.orientation
+        return trace
+
+    def __repr__(self) -> str:
+        return f"Bar(name={self.name!r}, orientation={self.orientation!r})"
+
+
+class Heatmap:
+    """Plotly-compatible heatmap trace.
+
+    Accepts the same keyword arguments as ``plotly.graph_objects.Heatmap``
+    (``z``, ``x``, ``y``, ``name``, ``colorscale``, ``zmin``, ``zmax``,
+    magic-underscore shortcuts such as ``colorbar_title=``, ...).
+    Unrecognised keywords are passed straight through to the Plotly.js
+    trace spec.
+    """
+
+    type = "heatmap"
+
+    def __init__(
+        self,
+        z=None,
+        x=None,
+        y=None,
+        name: Optional[str] = None,
+        colorscale: Optional[Union[str, list]] = None,
+        **kwargs,
+    ):
+        if z is None:
+            raise ValueError("Heatmap requires 'z'")
+
+        self.z = z
+        self.x = x
+        self.y = y
+        self.name = name
+        self.colorscale = colorscale
+        self.extra = expand_underscore(kwargs)
+
+    def was_downsampled(self) -> bool:
+        """Always ``False``: Heatmap traces are never downsampled."""
+        return False
+
+    def to_plotly_json(self) -> dict:
+        trace: dict = copy.deepcopy(self.extra)
+        trace["type"] = self.type
+        trace["z"] = to_plotly_json(self.z)
+        if self.x is not None:
+            trace["x"] = to_plotly_json(self.x)
+        if self.y is not None:
+            trace["y"] = to_plotly_json(self.y)
+        if self.name is not None:
+            trace["name"] = self.name
+        if self.colorscale is not None:
+            trace["colorscale"] = to_plotly_json(self.colorscale)
+        return trace
+
+    def __repr__(self) -> str:
+        return f"Heatmap(name={self.name!r})"
+
+
+Trace = Union[Scatter, Bar, Heatmap]
+
+_TRACE_TYPES: dict[str, type] = {
+    "scatter": Scatter,
+    "bar": Bar,
+    "heatmap": Heatmap,
+}
+
+
+def _trace_from_dict(spec: dict) -> Trace:
     spec = dict(spec)
     trace_type = spec.pop("type", "scatter")
-    if trace_type != "scatter":
+    cls = _TRACE_TYPES.get(trace_type)
+    if cls is None:
+        supported = ", ".join(repr(t) for t in _TRACE_TYPES)
         raise NotImplementedError(
-            f"Trace type {trace_type!r} is not supported yet — only 'scatter' is implemented."
+            f"Trace type {trace_type!r} is not supported yet — only {supported} are implemented."
         )
-    return Scatter(**spec)
+    return cls(**spec)
 
 
 # ---------------------------------------------------------------------------
@@ -420,7 +538,7 @@ class Figure:
     """
 
     def __init__(self, data=None, layout: Optional[Union[Layout, dict]] = None, **kwargs):
-        self.traces: list[Scatter] = []
+        self.traces: list[Trace] = []
         # Set by plothero.subplots.make_subplots(): {"rows", "cols", "axis_map"},
         # where axis_map maps (row, col) -> (xaxis_ref, yaxis_ref), e.g. ("x2", "y2").
         self._subplot_grid: Optional[dict] = None
@@ -446,7 +564,7 @@ class Figure:
     def layout(self) -> Layout:
         return self._layout
 
-    def add_trace(self, trace: Union[Scatter, dict], row: Optional[int] = None, col: Optional[int] = None) -> "Figure":
+    def add_trace(self, trace: Union[Trace, dict], row: Optional[int] = None, col: Optional[int] = None) -> "Figure":
         """Add a trace to the figure. Returns ``self`` for chaining.
 
         If the figure was created with
@@ -456,8 +574,8 @@ class Figure:
         """
         if isinstance(trace, dict):
             trace = _trace_from_dict(trace)
-        if not isinstance(trace, Scatter):
-            raise TypeError(f"Expected a Scatter trace, got {type(trace).__name__}")
+        if not isinstance(trace, (Scatter, Bar, Heatmap)):
+            raise TypeError(f"Expected a Scatter, Bar, or Heatmap trace, got {type(trace).__name__}")
         if row is not None or col is not None:
             trace = copy.copy(trace)
             trace.extra = dict(trace.extra)
@@ -465,7 +583,7 @@ class Figure:
         self.traces.append(trace)
         return self
 
-    def _assign_subplot_axes(self, trace: Scatter, row: Optional[int], col: Optional[int]) -> None:
+    def _assign_subplot_axes(self, trace: Trace, row: Optional[int], col: Optional[int]) -> None:
         xref, yref = self._resolve_subplot_axes(row, col)
         trace.extra.setdefault("xaxis", xref)
         trace.extra.setdefault("yaxis", yref)
@@ -496,6 +614,14 @@ class Figure:
     def add_scatter(self, row: Optional[int] = None, col: Optional[int] = None, **kwargs) -> "Figure":
         """Shortcut for ``add_trace(Scatter(**kwargs), row=row, col=col)``."""
         return self.add_trace(Scatter(**kwargs), row=row, col=col)
+
+    def add_bar(self, row: Optional[int] = None, col: Optional[int] = None, **kwargs) -> "Figure":
+        """Shortcut for ``add_trace(Bar(**kwargs), row=row, col=col)``."""
+        return self.add_trace(Bar(**kwargs), row=row, col=col)
+
+    def add_heatmap(self, row: Optional[int] = None, col: Optional[int] = None, **kwargs) -> "Figure":
+        """Shortcut for ``add_trace(Heatmap(**kwargs), row=row, col=col)``."""
+        return self.add_trace(Heatmap(**kwargs), row=row, col=col)
 
     # ------------------------------------------------------------------
     # Layout

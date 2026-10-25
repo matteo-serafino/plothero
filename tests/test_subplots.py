@@ -136,6 +136,14 @@ class TestFigureSubplotIntegration:
         fig.add_trace(go.Scatter(y=[1, 2], xaxis="x9"), row=1, col=2)
         assert fig.to_dict()["data"][0]["xaxis"] == "x9"
 
+    def test_add_bar_and_heatmap_shortcuts_accept_row_col(self):
+        fig = make_subplots(rows=1, cols=2)
+        fig.add_bar(x=["a", "b"], y=[1, 2], row=1, col=1)
+        fig.add_heatmap(z=[[1, 2], [3, 4]], row=1, col=2)
+        d = fig.to_dict()
+        assert (d["data"][0]["xaxis"], d["data"][0]["yaxis"]) == ("x", "y")
+        assert (d["data"][1]["xaxis"], d["data"][1]["yaxis"]) == ("x2", "y2")
+
     def test_row_col_without_make_subplots_raises(self):
         fig = go.Figure()
         with pytest.raises(ValueError):

@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from plothero import DownsampleMethod
-from plothero.graph_objects import DYNAMIC_RESAMPLE_POINTS, Figure, Layout, Scatter, expand_underscore
+from plothero.graph_objects import DYNAMIC_RESAMPLE_POINTS, Bar, Figure, Heatmap, Layout, Scatter, expand_underscore
 
 
 class TestScatter:
@@ -142,6 +142,91 @@ class TestScatter:
         assert result["x"][0].startswith("2024-01-01T00:00:0")
 
 
+class TestBar:
+    def test_requires_x_or_y(self):
+        with pytest.raises(ValueError):
+            Bar()
+
+    def test_accepts_x_only(self):
+        b = Bar(x=["a", "b", "c"])
+        trace = b.to_plotly_json()
+        assert trace["x"] == ["a", "b", "c"]
+        assert "y" not in trace
+
+    def test_accepts_x_and_y(self):
+        b = Bar(x=["a", "b"], y=[1, 2])
+        trace = b.to_plotly_json()
+        assert trace["x"] == ["a", "b"]
+        assert trace["y"] == [1, 2]
+
+    def test_never_downsampled(self):
+        assert Bar(y=np.arange(20_000)).was_downsampled() is False
+
+    def test_type_is_bar(self):
+        assert Bar(y=[1, 2]).to_plotly_json()["type"] == "bar"
+
+    def test_orientation_included_only_when_set(self):
+        assert "orientation" not in Bar(y=[1, 2]).to_plotly_json()
+        assert Bar(y=[1, 2], orientation="h").to_plotly_json()["orientation"] == "h"
+
+    def test_name_included_only_when_set(self):
+        assert "name" not in Bar(y=[1, 2]).to_plotly_json()
+        assert Bar(y=[1, 2], name="foo").to_plotly_json()["name"] == "foo"
+
+    def test_magic_underscore_kwargs_become_nested(self):
+        b = Bar(x=["a"], y=[1], marker_color="red")
+        assert b.to_plotly_json()["marker"] == {"color": "red"}
+
+    def test_numpy_array_values_are_converted_to_lists(self):
+        b = Bar(x=np.array([1, 2]), y=np.array([3, 4]))
+        trace = b.to_plotly_json()
+        assert trace["x"] == [1, 2]
+        assert trace["y"] == [3, 4]
+
+
+class TestHeatmap:
+    def test_requires_z(self):
+        with pytest.raises(ValueError):
+            Heatmap()
+
+    def test_never_downsampled(self):
+        assert Heatmap(z=[[1, 2], [3, 4]]).was_downsampled() is False
+
+    def test_type_is_heatmap(self):
+        assert Heatmap(z=[[1, 2], [3, 4]]).to_plotly_json()["type"] == "heatmap"
+
+    def test_z_round_trips(self):
+        z = [[1, 2, 3], [4, 5, 6]]
+        trace = Heatmap(z=z).to_plotly_json()
+        assert trace["z"] == z
+
+    def test_x_and_y_included_when_set(self):
+        trace = Heatmap(z=[[1, 2]], x=["a", "b"], y=["r1"]).to_plotly_json()
+        assert trace["x"] == ["a", "b"]
+        assert trace["y"] == ["r1"]
+
+    def test_x_and_y_omitted_when_not_set(self):
+        trace = Heatmap(z=[[1, 2]]).to_plotly_json()
+        assert "x" not in trace
+        assert "y" not in trace
+
+    def test_colorscale_included_when_set(self):
+        trace = Heatmap(z=[[1, 2]], colorscale="Viridis").to_plotly_json()
+        assert trace["colorscale"] == "Viridis"
+
+    def test_name_included_only_when_set(self):
+        assert "name" not in Heatmap(z=[[1]]).to_plotly_json()
+        assert Heatmap(z=[[1]], name="foo").to_plotly_json()["name"] == "foo"
+
+    def test_numpy_z_is_converted_to_nested_lists(self):
+        trace = Heatmap(z=np.array([[1, 2], [3, 4]])).to_plotly_json()
+        assert trace["z"] == [[1, 2], [3, 4]]
+
+    def test_magic_underscore_kwargs_become_nested(self):
+        trace = Heatmap(z=[[1, 2]], colorbar_title="Scale").to_plotly_json()
+        assert trace["colorbar"] == {"title": "Scale"}
+
+
 class TestExpandUnderscore:
     def test_nests_known_prefixes(self):
         assert expand_underscore({"xaxis_title": "Time"}) == {"xaxis": {"title": "Time"}}
@@ -197,7 +282,31 @@ class TestFigure:
     def test_add_trace_rejects_unsupported_type(self):
         fig = Figure()
         with pytest.raises(NotImplementedError):
-            fig.add_trace({"type": "bar", "x": [1], "y": [2]})
+            fig.add_trace({"type": "pie", "labels": ["a"], "values": [1]})
+
+    def test_add_trace_accepts_bar_dict(self):
+        fig = Figure()
+        fig.add_trace({"type": "bar", "x": [1], "y": [2]})
+        assert len(fig.data) == 1
+        assert isinstance(fig.data[0], Bar)
+
+    def test_add_trace_accepts_heatmap_dict(self):
+        fig = Figure()
+        fig.add_trace({"type": "heatmap", "z": [[1, 2], [3, 4]]})
+        assert len(fig.data) == 1
+        assert isinstance(fig.data[0], Heatmap)
+
+    def test_add_bar_shortcut(self):
+        fig = Figure()
+        fig.add_bar(x=["a", "b"], y=[1, 2], name="b")
+        assert fig.data[0].name == "b"
+        assert fig.to_dict()["data"][0]["type"] == "bar"
+
+    def test_add_heatmap_shortcut(self):
+        fig = Figure()
+        fig.add_heatmap(z=[[1, 2], [3, 4]], name="h")
+        assert fig.data[0].name == "h"
+        assert fig.to_dict()["data"][0]["type"] == "heatmap"
 
     def test_add_trace_rejects_wrong_type(self):
         fig = Figure()
@@ -324,6 +433,14 @@ class TestFigure:
         fig.add_scatter(x=np.arange(10), y=np.arange(10), name="small")
         html = fig.to_html(_dynamic_resample=True)
         assert "/downsample?trace=" in html
+        assert html.count('"_phDownsample": true') == 1
+
+    def test_to_html_dynamic_resample_skips_bar_and_heatmap(self):
+        fig = Figure()
+        fig.add_scatter(x=np.arange(20_000), y=np.sin(np.arange(20_000)), downsample_threshold=1_000)
+        fig.add_bar(x=["a", "b"], y=[1, 2])
+        fig.add_heatmap(z=[[1, 2], [3, 4]])
+        html = fig.to_html(_dynamic_resample=True)
         assert html.count('"_phDownsample": true') == 1
 
     def test_to_dict_unaffected_by_dynamic_resample(self):

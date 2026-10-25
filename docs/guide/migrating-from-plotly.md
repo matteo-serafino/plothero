@@ -17,7 +17,11 @@ one-line import swap:
 - `fig.to_dict()`, `fig.to_json()`, `fig.to_html()`, `fig.write_html()`, `fig.show()`
 - Jupyter inline rendering via `_repr_html_`
 - `Scatter(x=..., y=..., mode=..., line=..., marker=..., opacity=..., ...)`
+- `Bar(x=..., y=..., name=..., orientation=..., marker=..., ...)`,
+  `fig.add_bar(...)`
+- `Heatmap(z=..., x=..., y=..., colorscale=..., ...)`, `fig.add_heatmap(...)`
 - Automatic datetime handling for `x` (`datetime64`, pandas `DatetimeIndex`)
+  on `Scatter`
 - Passthrough of any trace/layout keyword not explicitly modeled (`text`,
   `hovertemplate`, `fill`, `legend`, `margin`, `plot_bgcolor`, ...) straight
   into the Plotly.js JSON spec
@@ -28,9 +32,10 @@ one-line import swap:
 
 ## What's different
 
-- **Only `Scatter` is implemented as a trace type.** `Bar`, `Heatmap`, and
-  other trace types aren't available yet — see [Roadmap](../roadmap.md).
-  Passing `{"type": "bar", ...}` to `add_trace` raises `NotImplementedError`.
+- **`Scatter`, `Bar`, and `Heatmap` are implemented.** Other trace types
+  (`Box`, `Pie`, `Histogram`, ...) aren't available yet — see
+  [Roadmap](../roadmap.md). Passing `{"type": "pie", ...}` to `add_trace`
+  raises `NotImplementedError`.
 - **Two additive kwargs on `Scatter`**: `downsample_threshold` and
   `downsample_method`. These aren't part of real Plotly, but they're
   optional with sane defaults, so unmodified Plotly code still works — it
@@ -54,4 +59,5 @@ spec = real_plotly_fig.to_dict()
 fig = go.Figure(data=spec["data"], layout=spec["layout"])
 ```
 
-as long as every trace in `spec["data"]` has `"type": "scatter"`.
+as long as every trace in `spec["data"]` has a `"type"` of `"scatter"`,
+`"bar"`, or `"heatmap"`.

@@ -12,9 +12,11 @@ fig = go.Figure(data=[...], layout={"title": "T"})
 
 | Method | Description |
 |--------|-------------|
-| `add_trace(trace)` | Add a `Scatter` instance or a plain dict (e.g. `{"type": "scatter", "x": ..., "y": ...}`). Returns `self`. |
+| `add_trace(trace)` | Add a `Scatter`/`Bar`/`Heatmap` instance or a plain dict (e.g. `{"type": "scatter", "x": ..., "y": ...}`). Returns `self`. |
 | `add_traces([...])` | Add several traces at once. |
 | `add_scatter(**kwargs)` | Shortcut for `add_trace(Scatter(**kwargs))`. |
+| `add_bar(**kwargs)` | Shortcut for `add_trace(Bar(**kwargs))`. |
+| `add_heatmap(**kwargs)` | Shortcut for `add_trace(Heatmap(**kwargs))`. |
 | `update_layout(**kwargs)` | Update layout — supports magic-underscore kwargs. Returns `self`. |
 | `update_xaxes(**kwargs)` / `update_yaxes(**kwargs)` | Update axis properties directly. |
 | `.data` | Tuple of the figure's traces. |
@@ -29,8 +31,8 @@ fig = go.Figure(data=[...], layout={"title": "T"})
 without calling `.show()`.
 
 Calling `add_trace` with an unsupported trace type dict (anything other than
-`"scatter"`) raises `NotImplementedError` — see [Roadmap](../roadmap.md) for
-planned trace types.
+`"scatter"`, `"bar"`, or `"heatmap"`) raises `NotImplementedError` — see
+[Roadmap](../roadmap.md) for planned trace types.
 
 ## `Scatter`
 
@@ -92,6 +94,42 @@ Plotly still works unchanged and gets sane defaults:
 |-----------|------|---------|-------------|
 | `downsample_threshold` | `int` | `5000` | Downsample when `len(x) > threshold`. |
 | `downsample_method` | `DownsampleMethod` | `MINMAX` | See [Downsampling](downsampling.md). |
+
+## `Bar`
+
+Accepts the same keywords as `plotly.graph_objects.Bar`:
+
+```python
+go.Bar(
+    x=["a", "b", "c"], y=[10, 20, 15],
+    name="trace 0",
+    orientation="v",                    # "v" or "h"
+    marker=dict(color="#377eb8"),
+)
+```
+
+Requires at least one of `x` or `y`. Values are passed through as-is (no
+numeric/datetime coercion, no downsampling) since bar traces are typically
+categorical rather than dense signals. Magic-underscore shortcuts
+(`marker_color=`, ...) and passthrough of unmodeled keywords work the same
+way as `Scatter`.
+
+## `Heatmap`
+
+Accepts the same keywords as `plotly.graph_objects.Heatmap`:
+
+```python
+go.Heatmap(
+    z=[[1, 20, 30], [20, 1, 60], [30, 60, 1]],
+    x=["a", "b", "c"], y=["x", "y", "z"],
+    colorscale="Viridis",
+)
+```
+
+Requires `z` (a 2D array). `x` and `y` are optional and, if omitted, default
+to Plotly.js's own index-based behavior. Magic-underscore shortcuts
+(`colorbar_title=`, ...) and passthrough of unmodeled keywords work the same
+way as `Scatter`.
 
 ## `Layout`
 

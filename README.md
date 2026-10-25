@@ -130,8 +130,10 @@ Mirrors `plotly.graph_objects.Figure`:
 
 | Method | Description |
 |--------|-------------|
-| `add_trace(trace, row=, col=)` / `add_traces([...])` | Add one or more `Scatter` traces (or plain dicts). `row`/`col` (1-indexed) target a specific subplot panel — see below. Returns `self`. |
+| `add_trace(trace, row=, col=)` / `add_traces([...])` | Add one or more `Scatter`/`Bar`/`Heatmap` traces (or plain dicts). `row`/`col` (1-indexed) target a specific subplot panel — see below. Returns `self`. |
 | `add_scatter(row=, col=, **kwargs)` | Shortcut for `add_trace(Scatter(**kwargs), row=row, col=col)`. |
+| `add_bar(row=, col=, **kwargs)` | Shortcut for `add_trace(Bar(**kwargs), row=row, col=col)`. |
+| `add_heatmap(row=, col=, **kwargs)` | Shortcut for `add_trace(Heatmap(**kwargs), row=row, col=col)`. |
 | `update_layout(**kwargs)` | Update layout — supports Plotly's magic-underscore kwargs (`xaxis_title=`, `line_color=`, ...). |
 | `update_xaxes(row=, col=, **kwargs)` / `update_yaxes(row=, col=, **kwargs)` | Update axis properties — every axis by default, or one subplot panel via `row=`/`col=`. |
 | `.data` / `.layout` | Read-only access to traces / layout. |
@@ -173,6 +175,19 @@ import plothero.graph_objects as go
 
 go.Scatter(x=t, y=y, mode="lines", downsample_method=DownsampleMethod.LTTB,
            downsample_threshold=2_000)
+```
+
+### `plothero.graph_objects.Bar` / `plothero.graph_objects.Heatmap`
+
+Accept the same keywords as `plotly.graph_objects.Bar` /
+`plotly.graph_objects.Heatmap` — `x`/`y`/`name`/`orientation`/`marker` for
+`Bar`, `z`/`x`/`y`/`name`/`colorscale` for `Heatmap` — plus magic-underscore
+shortcuts and passthrough of anything not explicitly modeled, same as
+`Scatter`. No downsampling (categorical/gridded data, not dense signals).
+
+```python
+fig.add_bar(x=["a", "b", "c"], y=[10, 20, 15], marker_color="#377eb8")
+fig.add_heatmap(z=[[1, 20, 30], [20, 1, 60], [30, 60, 1]], colorscale="Viridis")
 ```
 
 ### `plothero.subplots.make_subplots`
@@ -217,9 +232,9 @@ t_small, y_small = m4_downsample(t, y, n_out=2_000)
 ```
 
 Trace/layout construction, `add_trace`, `update_layout`, `to_html`, `show`,
-`make_subplots`, and Jupyter rendering all behave the same way. Only
-`Scatter` is implemented as a trace type so far (covers line/marker plots
-and time series — datetime `x` "just works"). Multi-trace figures with
+`make_subplots`, and Jupyter rendering all behave the same way. `Scatter`,
+`Bar`, and `Heatmap` are implemented so far (`Scatter` covers line/marker
+plots and time series — datetime `x` "just works"). Multi-trace figures with
 `plot_bgcolor`, `legend`, `margin`, custom `hovertemplate`, etc. are
 supported via passthrough kwargs.
 
@@ -234,7 +249,7 @@ plothero/
 ├── pyproject.toml           Build: maturin >= 1.4
 └── plothero/
     ├── __init__.py          Re-exports the public API
-    ├── graph_objects.py     Plotly-compatible Figure / Scatter / Layout
+    ├── graph_objects.py     Plotly-compatible Figure / Scatter / Bar / Heatmap / Layout
     ├── subplots.py          Plotly-compatible make_subplots (multi-panel figures)
     └── downsample.py        Rust dispatch + pure-Python fallback + DownsampleMethod
 ```
@@ -314,8 +329,8 @@ The test suite (`tests/`) covers both layers:
   otherwise), so run them both before and after `maturin develop` if you
   change `src/lib.rs`.
 - `tests/test_graph_objects.py` — the Plotly-compatible API surface:
-  `Scatter`/`Layout`/`Figure` construction, magic-underscore expansion,
-  datetime handling, HTML/JSON output.
+  `Scatter`/`Bar`/`Heatmap`/`Layout`/`Figure` construction, magic-underscore
+  expansion, datetime handling, HTML/JSON output.
 - `tests/test_subplots.py` — `make_subplots` grid/domain math and its
   integration with `Figure.add_trace`/`update_xaxes`/`update_yaxes`.
 
@@ -323,5 +338,5 @@ The test suite (`tests/`) covers both layers:
 
 ## Roadmap
 
-- Additional trace types (`Bar`, `Heatmap`) beyond `Scatter`
+- More trace types (`Box`, `Pie`, `Histogram`) beyond `Scatter`, `Bar`, `Heatmap`
 - Desktop GUI rendering target (Qt/GTK), alongside the current browser/Jupyter target

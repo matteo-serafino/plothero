@@ -4,6 +4,10 @@
 
 ::: plothero.graph_objects.Scatter
 
+::: plothero.graph_objects.Bar
+
+::: plothero.graph_objects.Heatmap
+
 ::: plothero.graph_objects.Layout
 
 ## Helpers
