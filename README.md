@@ -25,8 +25,9 @@ Building from source additionally requires the
 [Rust toolchain](https://rustup.rs) (`rustc` + `cargo`) and
 [maturin](https://www.maturin.rs) — not needed when installing prebuilt
 wheels via `pip install plothero`. Without a compiled extension, the
-package still works via pure-Python fallback implementations — identical
-output, ~10-50× slower on large arrays.
+package still works via pure-Python fallback implementations with
+identical output. LTTB is about 60× slower without Rust; MinMax and M4 run
+at about the same speed.
 
 Install Rust and Cargo with [rustup](https://rustup.rs):
 

@@ -8,9 +8,10 @@
   prebuilt wheels via `pip install plothero`
 
 Without the compiled Rust extension, plothero still works via a pure-Python
-fallback — identical output, ~10-50× slower on large arrays. This is fine
-for small traces or for exploring the API; build the extension before
-working with multi-million-point signals.
+fallback with identical output. LTTB is about 60× slower without Rust;
+MinMax and M4 run at about the same speed (see
+[Rust vs. pure-Python](guide/downsampling.md#rust-vs-pure-python)). Build
+the extension before using LTTB on multi-million-point signals.
 
 ### Installing Rust and Cargo
 

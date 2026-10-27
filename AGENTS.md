@@ -32,7 +32,7 @@ mkdocs build
 
 No format command is configured in this repo.
 
-Rebuild with `maturin develop` any time `src/lib.rs` changes — Python changes under `plothero/` take effect immediately without a rebuild. If the Rust extension isn't built, the package still imports and works via the pure-Python fallback in `downsample.py` (same results, ~10-50x slower); check the active backend with `plothero.rust_available()`.
+Rebuild with `maturin develop` any time `src/lib.rs` changes — Python changes under `plothero/` take effect immediately without a rebuild. If the Rust extension isn't built, the package still imports and works via the pure-Python fallback in `downsample.py` (same results; LTTB ~60x slower, MinMax/M4 about the same speed since their fallbacks are vectorized numpy); check the active backend with `plothero.rust_available()`.
 
 API docs under `docs/api/` are generated from docstrings in `plothero/graph_objects.py` and `plothero/downsample.py` — edit the docstrings, not the `.md` files.
 

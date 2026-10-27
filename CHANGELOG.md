@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Project logo now has a transparent background, so it blends with the docs
   website theme.
+- Downsampling guide: new "Choosing a method" section on the trade-offs
+  between `LTTB`, `MINMAX`, and `M4`.
+- Corrected the Rust vs pure-Python speed claim in the README, docs, and
+  `AGENTS.md`: only LTTB's fallback is much slower (about 60×); `MINMAX` and
+  `M4` run at about the same speed.
 
 ## [0.3.0] - 2026-09-19
 

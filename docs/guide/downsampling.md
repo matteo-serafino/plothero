@@ -50,6 +50,40 @@ Disables downsampling entirely — every point is sent to Plotly.js. Use this
 for small datasets, or when you need full-fidelity export (e.g. via
 `to_plotly_figure()` + `kaleido`) rather than an interactive view.
 
+## Choosing a method
+
+| What matters most | Use |
+|-------------------|-----|
+| Waveform shape (inspecting morphology) | `LTTB` |
+| Peak values (spikes, artifacts, R-waves) | `MINMAX` |
+| Both | `M4` |
+
+**`LTTB` keeps the shape, but can clip narrow peaks.** It keeps one point
+per bucket, chosen to preserve the visual shape of the line, so slopes and
+the overall waveform (e.g. a pulse's upstroke and notch) stay recognizable.
+A peak narrower than a bucket can be partly lost, though. On one week of
+real household power data (10,080 samples decimated to 400), the raw signal
+peaks at 7.71 kW: `MINMAX` and `M4` keep 7.71 kW, `LTTB` reaches only
+7.17 kW.
+
+**`MINMAX` keeps exact amplitudes, but loses shape on dense data.** Every
+peak and trough survives with its true value, but the timing of points
+inside a bucket is lost. On dense or noisy signals, the line zigzags
+between extremes and looks like a filled band or comb rather than a
+waveform.
+
+**`M4` is often the best of both.** Keeping each bucket's first and last
+sample alongside its min and max makes peaks exact and joins consecutive
+buckets smoothly. The cost is up to 4 points per bucket (vs. 2 for
+`MINMAX` and 1 for `LTTB`), so the same point budget buys fewer buckets.
+
+**The decimation ratio matters more than the method.** If a feature (say,
+a 1-second heartbeat) spans many buckets, every method keeps it. If a
+single bucket holds whole cycles, no method can show the shape, only the
+envelope. Zooming with [`Figure.show()`](#dynamic-re-downsampling-on-zoom-figureshow-only)
+solves this: at the zoom level where you'd inspect shape, it re-fetches the
+real samples for the visible window.
+
 ## Choosing a threshold
 
 `downsample_threshold` controls how many points survive per trace, not the
@@ -112,10 +146,13 @@ t_small, y_small = minmax_downsample(t, y, n_out=2_000)
 
 ## Rust vs. pure-Python
 
-Both algorithms have a Rust implementation (`plothero._core`, built via
-`maturin develop`) and a pure-Python fallback used automatically when the
-extension isn't compiled — same results, ~10-50× slower on large arrays.
-Check which is active:
+All three algorithms have a Rust implementation (`plothero._core`, built
+via `maturin develop`) and a pure-Python fallback used automatically when
+the extension isn't compiled, with identical results. How much slower the
+fallback is depends on the algorithm. LTTB is a sequential loop, so its
+fallback is about 60× slower; the `MINMAX` and `M4` fallbacks are vectorized
+with numpy and run at about the same speed as Rust (measured with a release
+build on 2 million samples). Check which is active:
 
 ```python
 from plothero import rust_available
