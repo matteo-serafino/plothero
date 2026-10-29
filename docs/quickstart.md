@@ -15,15 +15,14 @@ In Jupyter, just evaluate `fig` in a cell — `Figure` implements
 `_repr_html_` and renders inline automatically.
 
 Outside Jupyter, `show()` serves the figure from a local HTTP server
-(`http://127.0.0.1:<port>`, a random free port each call) instead of
-writing a temp file to disk. The server runs on a background thread that
-keeps your program itself alive for as long as it's serving — so in a
-plain script, `show()` won't let the script exit at its last line while a
-tab is still open; press <kbd>Ctrl+C</kbd> once you're done with it. This
-is invisible in a notebook or REPL, whose process was already staying
-alive on its own. It matters most for the dynamic zoom re-downsampling
-described below, which needs that server to still be running by the time
-you actually zoom.
+(`http://127.0.0.1:<port>`, a random free port each call). That server
+runs in a separate background process, so `show()` returns right away and
+your script can finish while the figure stays open, like a MATLAB figure.
+The dynamic zoom re-downsampling described below keeps working after the
+script exits. The background process stops on its own shortly after you
+close the browser tab. Use `show(detached=False)` to serve the figure from
+your own process instead, see
+[Figures and traces](guide/figures-and-traces.md#show-and-the-viewer-process).
 
 ## A large signal
 
@@ -124,7 +123,7 @@ zoom:
 pip install -e ".[dev,examples]"
 maturin develop --release
 python examples/walkthrough/01_check_install.py
-python examples/walkthrough/02_overview.py   # and so on, up to 09
+python examples/walkthrough/02_overview.py   # and so on, up to 10
 ```
 
 Next: [Figures and traces](guide/figures-and-traces.md) for the full API,

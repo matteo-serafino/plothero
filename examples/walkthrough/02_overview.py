@@ -16,7 +16,9 @@ NONE is left out: it would send all 2 million points to the browser.
 fig.show() serves each figure from a local server and opens it in a browser
 tab. Each zoom or pan re-fetches the visible window from the full-resolution
 data, so zooming into a single hour shows every individual minute.
-Double-click to reset. Press Ctrl+C to stop the servers.
+Double-click to reset. The script finishes right away while the figures
+stay usable, and each background viewer stops shortly after its tab is
+closed.
 
 Run: python examples/walkthrough/02_overview.py
 """

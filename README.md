@@ -137,7 +137,7 @@ subplots, bar charts, heatmaps, export, and interactive zoom.
 pip install -e ".[dev,examples]"   # adds pandas and plotly
 maturin develop --release
 python examples/walkthrough/01_check_install.py
-python examples/walkthrough/02_overview.py   # and so on, up to 09
+python examples/walkthrough/02_overview.py   # and so on, up to 10
 ```
 
 The dataset (about 20 MB) is downloaded on first run and cached in
@@ -164,18 +164,31 @@ Mirrors `plotly.graph_objects.Figure`:
 | `to_dict()` / `to_json()` | Plotly JSON spec. |
 | `to_html(full_html, include_plotlyjs)` | HTML string (`"cdn"` / `"inline"` / `False`). |
 | `write_html(path)` | Write the figure to an HTML file. |
-| `show()` | Serve the figure from a local HTTP server (`http://127.0.0.1:<port>`, no temp file) and open it in the default browser. |
+| `show(*, detached=True)` | Serve the figure from a local HTTP server (`http://127.0.0.1:<port>`) and open it in the default browser. By default the server runs in a separate background process, so your script can exit while the figure stays interactive. Pass `detached=False` to serve from the current process instead. |
 | `to_plotly_figure()` | Convert to a real `plotly.graph_objects.Figure` (requires `pip install plotly`). |
 
 `Figure` also implements `_repr_html_`, so it renders inline in Jupyter.
 
-`show()`'s server runs on a background thread that keeps the Python
-process itself alive for as long as it's serving — in a plain script this
-means the script won't exit at its last line while a tab is still open
-(press <kbd>Ctrl+C</kbd> once you're done). This matters most for zooming
-into a decimated trace, which re-fetches full-resolution data from that
-same server on every pan/zoom — see
+`show()` hands the figure to a separate viewer process and returns
+immediately, so a script that processes data and then plots it finishes
+normally while the figure stays open, like a MATLAB figure. Zooming into a
+decimated trace keeps re-fetching full-resolution data from that viewer
+process on every pan/zoom. The viewer exits on its own shortly after you
+close the last browser tab showing the figure. See
 [Downsampling → dynamic re-downsampling on zoom](docs/guide/downsampling.md#dynamic-re-downsampling-on-zoom-figureshow-only).
+
+```python
+import numpy as np
+import plothero as ph
+
+t = np.linspace(0, 60, 5_000_000)
+y = np.sin(2 * np.pi * 1.2 * t) + 0.1 * np.random.randn(len(t))
+
+fig = ph.Figure()
+fig.add_trace(ph.Scatter(x=t, y=y, name="signal"))
+fig.show()                  # returns right away; the script can exit
+# fig.show(detached=False)  # serve from this process; blocks exit until Ctrl+C
+```
 
 ### `plothero.graph_objects.Scatter`
 

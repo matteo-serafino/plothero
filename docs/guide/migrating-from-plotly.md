@@ -19,7 +19,7 @@ documentation uses the `ph` style.
 - `fig.add_trace(...)`, `fig.add_traces([...])`, `fig.add_scatter(...)`
 - `fig.update_layout(...)`, `fig.update_xaxes(...)`, `fig.update_yaxes(...)`
 - Magic-underscore kwargs (`line_color=`, `marker_size=`, `xaxis_title=`, ...)
-- `fig.to_dict()`, `fig.to_json()`, `fig.to_html()`, `fig.write_html()`, `fig.show()`
+- `fig.to_dict()`, `fig.to_json()`, `fig.to_html()`, `fig.write_html()`
 - Jupyter inline rendering via `_repr_html_`
 - `Scatter(x=..., y=..., mode=..., line=..., marker=..., opacity=..., ...)`
 - `Bar(x=..., y=..., name=..., orientation=..., marker=..., ...)`,
@@ -46,6 +46,13 @@ documentation uses the `ph` style.
   optional with sane defaults, so unmodified Plotly code still works — it
   just also gets automatic decimation on large traces for free. See
   [Downsampling](downsampling.md).
+- **`fig.show()` serves the figure from a background viewer process.** It
+  opens the browser and returns right away, and your script can exit while
+  the figure stays interactive. Zooming re-fetches full-resolution data from
+  that viewer. `show(detached=False)` serves it from your own process
+  instead. Plotly's `show()` arguments (`renderer=`, `config=`, `width=`,
+  ...) are not supported. See
+  [Figures and traces](figures-and-traces.md#show-and-the-viewer-process).
 - **`to_plotly_figure()`** is provided for interop: convert a plothero
   `Figure` to a genuine `plotly.graph_objects.Figure` (requires
   `pip install plotly`) when you need something plothero doesn't implement

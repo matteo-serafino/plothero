@@ -509,17 +509,36 @@ class TestShow:
             lambda figure: (url, None),
         )
 
-    def test_show_opens_browser_and_returns_self(self, monkeypatch):
+    def _stub_viewer(self, monkeypatch, url="http://127.0.0.1:8888/"):
+        from plothero import _viewer
+
+        launched = []
+        monkeypatch.setattr("webbrowser.open", lambda u: True)
+
+        def fake_launch(figure):
+            launched.append(figure)
+            return _viewer.ViewerHandle(url, None)
+        monkeypatch.setattr(_viewer, "launch", fake_launch)
+        return launched
+
+    def _forbid(self, monkeypatch, target):
+        def fail(*args, **kwargs):
+            raise AssertionError(f"{target} should not be called")
+        monkeypatch.setattr(target, fail)
+
+    def test_show_is_detached_by_default(self, monkeypatch):
         opened = {}
-        self._stub_server(monkeypatch, url="http://127.0.0.1:9999/")
+        launched = self._stub_viewer(monkeypatch, url="http://127.0.0.1:8888/")
+        self._forbid(monkeypatch, "plothero.graph_objects._serve_figure_locally")
         monkeypatch.setattr("webbrowser.open", lambda url: opened.setdefault("url", url))
         fig = Figure()
         fig.add_scatter(y=[1, 2])
         assert fig.show() is fig
-        assert opened["url"] == "http://127.0.0.1:9999/"
+        assert launched == [fig]
+        assert opened["url"] == "http://127.0.0.1:8888/"
 
-    def test_show_prints_hint_only_when_a_trace_was_downsampled(self, monkeypatch, capsys):
-        self._stub_server(monkeypatch)
+    def test_detached_show_prints_hint_only_when_a_trace_was_downsampled(self, monkeypatch, capsys):
+        self._stub_viewer(monkeypatch)
 
         small = Figure()
         small.add_scatter(y=[1, 2])
@@ -531,7 +550,55 @@ class TestShow:
         big.show()
         out = capsys.readouterr().out
         assert "plothero: serving" in out
+        assert "background viewer process" in out
+        assert "Ctrl+C" not in out
+
+    def test_show_detached_false_serves_in_process(self, monkeypatch):
+        opened = {}
+        self._stub_server(monkeypatch, url="http://127.0.0.1:9999/")
+        self._forbid(monkeypatch, "plothero._viewer.launch")
+        monkeypatch.setattr("webbrowser.open", lambda url: opened.setdefault("url", url))
+        fig = Figure()
+        fig.add_scatter(y=[1, 2])
+        assert fig.show(detached=False) is fig
+        assert opened["url"] == "http://127.0.0.1:9999/"
+
+    def test_show_detached_is_keyword_only(self):
+        with pytest.raises(TypeError):
+            Figure().show(False)
+
+    def test_in_process_show_prints_hint_only_when_a_trace_was_downsampled(self, monkeypatch, capsys):
+        self._stub_server(monkeypatch)
+
+        small = Figure()
+        small.add_scatter(y=[1, 2])
+        small.show(detached=False)
+        assert "plothero: serving" not in capsys.readouterr().out
+
+        big = Figure()
+        big.add_scatter(x=np.arange(20_000), y=np.sin(np.arange(20_000)), downsample_threshold=1_000)
+        big.show(detached=False)
+        out = capsys.readouterr().out
+        assert "plothero: serving" in out
         assert "Ctrl+C" in out
+
+    @pytest.mark.parametrize("error", [OSError("no python"), RuntimeError("no URL")])
+    def test_falls_back_to_in_process_when_viewer_cannot_start(self, monkeypatch, error):
+        from plothero import _viewer
+
+        opened = {}
+        self._stub_server(monkeypatch, url="http://127.0.0.1:9999/")
+        monkeypatch.setattr("webbrowser.open", lambda url: opened.setdefault("url", url))
+
+        def broken_launch(figure):
+            raise error
+        monkeypatch.setattr(_viewer, "launch", broken_launch)
+
+        fig = Figure()
+        fig.add_scatter(y=[1, 2])
+        with pytest.warns(RuntimeWarning, match="detached viewer"):
+            assert fig.show() is fig
+        assert opened["url"] == "http://127.0.0.1:9999/"
 
 
 class TestServeFigureLocally:
@@ -595,3 +662,51 @@ class TestServeFigureLocally:
             assert new_threads and all(not t.daemon for t in new_threads)
         finally:
             server.shutdown()
+
+    def test_downsample_endpoint_rejects_non_scatter_trace(self):
+        import urllib.error
+        import urllib.request
+
+        from plothero.graph_objects import _serve_figure_locally
+
+        fig = Figure()
+        fig.add_bar(x=["a", "b"], y=[1, 2])
+        url, server = _serve_figure_locally(fig)
+        try:
+            with pytest.raises(urllib.error.HTTPError) as exc_info:
+                urllib.request.urlopen(f"{url}downsample?trace=0&x0=0&x1=1&n=10", timeout=5)
+            assert exc_info.value.code == 400
+        finally:
+            server.shutdown()
+
+    def test_in_process_page_has_no_heartbeat(self):
+        import urllib.request
+
+        from plothero.graph_objects import _serve_figure_locally
+
+        fig = Figure()
+        fig.add_scatter(y=[1, 2, 3])
+        url, server = _serve_figure_locally(fig)
+        try:
+            with urllib.request.urlopen(url, timeout=5) as resp:
+                assert "/heartbeat" not in resp.read().decode()
+        finally:
+            server.shutdown()
+
+
+class TestHeartbeatHtml:
+    def test_heartbeat_script_only_when_requested(self):
+        fig = Figure()
+        fig.add_scatter(y=[1, 2, 3])
+        assert "/heartbeat" not in fig.to_html()
+        html = fig.to_html(_heartbeat_ms=1500)
+        assert "/heartbeat?page=" in html
+        assert "setInterval(beat, 1500)" in html
+        assert "sendBeacon('/closed?page='" in html
+        assert "pagehide" in html
+
+    def test_heartbeat_script_loads_before_plotlyjs(self):
+        fig = Figure()
+        fig.add_scatter(y=[1, 2, 3])
+        html = fig.to_html(_heartbeat_ms=1500)
+        assert html.index("/heartbeat") < html.index("cdn.plot.ly")

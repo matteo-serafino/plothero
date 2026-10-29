@@ -46,6 +46,7 @@ plotly_fig.update_layout(
 )
 plotly_fig.show()
 
-# fig.show()'s local server keeps this script running after both tabs have
-# opened, so that zooming/panning into the plothero figure keeps working --
-# see Figure.show()'s docstring. Press Ctrl+C once you're done exploring.
+# fig.show() serves the plothero figure from a background viewer process,
+# so this script exits once both tabs have opened. Zooming/panning in the
+# plothero tab keeps re-fetching full-resolution data from that viewer, which
+# stops shortly after the tab is closed (see Figure.show()'s docstring).

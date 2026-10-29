@@ -24,11 +24,37 @@ fig = ph.Figure(data=[...], layout={"title": "T"})
 | `to_dict()` / `to_json()` | The Plotly JSON spec, as a dict or a JSON string. |
 | `to_html(full_html, include_plotlyjs)` | Render to an HTML string. |
 | `write_html(path)` | Write the figure straight to an HTML file. |
-| `show()` | Serve the figure from a local HTTP server (`http://127.0.0.1:<port>`, no temp file) and open it in the default browser. |
+| `show(*, detached=True)` | Serve the figure from a local HTTP server (`http://127.0.0.1:<port>`) and open it in the default browser. By default the server runs in a separate background process, so your script can exit while the figure stays interactive. Pass `detached=False` to serve from the current process instead. |
 | `to_plotly_figure()` | Convert to a real `plotly.graph_objects.Figure` (requires `pip install plotly`) — useful for interop, e.g. exporting to PNG via `kaleido`. |
 
 `Figure` also implements `_repr_html_`, so it renders inline in Jupyter
 without calling `.show()`.
+
+### `show()` and the viewer process
+
+`show()` does not keep your script running. It starts a small viewer
+process in the background, hands it the figure, opens the browser, and
+returns. Your script can finish while the figure stays open and keeps
+re-downsampling on zoom.
+
+- **When the viewer stops:** shortly after the last browser tab showing
+  the figure is closed (the page sends a beacon when it goes away, and a
+  heartbeat while it is open). It also stops if no browser connects within
+  about two minutes.
+- **Each call is independent:** every `show()` starts its own viewer, so
+  several figures can stay open at once.
+- **In-process opt-out:** `show(detached=False)` serves the figure from a
+  thread inside your own process, as earlier versions did. The script then
+  does not exit at its last line until you press <kbd>Ctrl+C</kbd>.
+
+```python
+import plothero as ph
+
+fig = ph.Figure()
+fig.add_trace(ph.Scatter(y=[0.1, 0.4, 0.2, 0.9]))
+fig.show()                  # detached (default)
+fig.show(detached=False)    # served from this process
+```
 
 Calling `add_trace` with an unsupported trace type dict (anything other than
 `"scatter"`, `"bar"`, or `"heatmap"`) raises `NotImplementedError` — see

@@ -44,7 +44,8 @@ plothero/
 ├── __init__.py              Re-exports the public API
 ├── graph_objects.py         Plotly-compatible Figure / Scatter / Bar / Heatmap / Layout
 ├── subplots.py               Plotly-compatible make_subplots (multi-panel figures)
-└── downsample.py             Dispatches to plothero._core when available, else pure-Python fallback
+├── downsample.py             Dispatches to plothero._core when available, else pure-Python fallback
+└── _viewer.py                Detached viewer process behind Figure.show() (python -m plothero._viewer)
 ```
 
 Two layers, one contract: every downsampling algorithm exists twice, once in `src/lib.rs` (Rust, via PyO3) and once in `plothero/downsample.py` (`_lttb_py`/`_minmax_py`/`_m4_py`, pure Python). Both must produce identical output. `downsample.py` tries to import `plothero._core` and sets `RUST_AVAILABLE` accordingly; `lttb_downsample()`/`minmax_downsample()`/`m4_downsample()` branch on that flag. When changing an algorithm (or adding a new one), change both implementations and run the test suite against both backends (before and after `maturin develop`).
@@ -52,6 +53,8 @@ Two layers, one contract: every downsampling algorithm exists twice, once in `sr
 `graph_objects.py` implements a Plotly-compatible surface, not a Plotly wrapper. `Figure`/`Scatter`/`Bar`/`Heatmap`/`Layout` reimplement enough of the real `plotly.graph_objects` API (including "magic underscore" kwarg expansion, e.g. `xaxis_title=` -> `{"xaxis": {"title": ...}}`, via `NESTED_PREFIXES`/`FLAT_KEYS`) that code written for real Plotly mostly works after swapping the import. Anything not explicitly modeled is passed straight through to the Plotly.js JSON spec. `Scatter` triggers downsampling automatically once `len(x) > downsample_threshold`, calling into `downsample.py`.
 
 `subplots.py`'s `make_subplots` builds a `Figure` pre-populated with a grid of axes (row 1 = top, 1-indexed, matching Plotly convention) and reuses `graph_objects._axis_suffix` to map `(row, col)` to Plotly's `xaxis`/`xaxis2`/`xaxis3`/... naming scheme. `Figure.add_trace`/`update_xaxes`/`update_yaxes` accept `row=`/`col=` to route to a specific panel.
+
+`Figure.show()` serves the page plus a `/downsample` endpoint (zoom-triggered re-downsampling via `Scatter.resample_range`) through one HTTP handler, `graph_objects._make_request_handler`, used by two hosts. The default host is `plothero/_viewer.py`: `launch()` writes the rendered HTML and each decimated trace's full-resolution arrays (`.npz` plus a JSON manifest, no pickling) to a temp dir, then starts `python -m plothero._viewer <dir>` detached from the parent (new session on POSIX, `DETACHED_PROCESS` on Windows). The child loads the payload, deletes the temp dir, prints its URL on stdout for the parent, and exits once the page's heartbeats and `pagehide` beacon say no tab is left (`PageTracker`). `show(detached=False)` keeps the older in-process host, `_serve_figure_locally`, on a non-daemon thread. Lifecycle timeouts are module constants in `_viewer.py` and keyword arguments of `launch()`, so tests can shorten them.
 
 `Scatter`, `Bar`, and `Heatmap` are implemented as trace types. Only `Scatter` is downsampled (line/marker plots, time series with automatic `datetime64`/`DatetimeIndex` handling); `Bar` and `Heatmap` pass their data through as-is.
 

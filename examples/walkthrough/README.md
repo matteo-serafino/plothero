@@ -40,12 +40,19 @@ Run them in order from the repository root, e.g.
 | `07_heatmap.py` | `Heatmap` of four years, day × hour |
 | `08_plotly_style.py` | Plotly-style dict traces and passthrough keywords |
 | `09_export.py` | `write_html`, `to_dict`, `to_plotly_figure` (files go to `output/`) |
+| `10_detached_show.py` | `show()` (detached, the default) and `show(detached=False)` (in-process) in one processing script |
 
 Every script except `01` and `09` ends with `fig.show()`. It serves the
-figure from a local server and opens your browser. Each zoom or pan
-re-fetches the visible window from the full-resolution data, so you can zoom
-from four years down to individual minutes. The script keeps running while
-the server is up: press Ctrl+C to stop it.
+figure from a background viewer process and opens your browser. Each zoom or
+pan re-fetches the visible window from the full-resolution data, so you can
+zoom from four years down to individual minutes. The script itself finishes
+right away while the plots stay usable, and each viewer stops on its own
+shortly after you close its browser tab.
+
+`fig.show(detached=False)` serves the figure from the script's own process
+instead, which then stays alive until you press Ctrl+C (Python prints a
+short `KeyboardInterrupt` notice, which is expected). `10_detached_show.py`
+shows both modes side by side.
 
 `common.py` holds the shared dataset loader.
 

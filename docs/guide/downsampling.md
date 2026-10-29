@@ -110,22 +110,30 @@ back into. Static exports (`to_html()`, `write_html()`, `_repr_html_` in
 Jupyter) render the original fixed decimation at every zoom level — there's
 no backend for the page to ask for more detail.
 
-### The server needs the process to stay alive
+### The server runs in its own process
 
-That local server runs on a background thread for as long as the Python
-process does — it isn't a separate, independent process. `show()` runs that
-thread as a *non-daemon* thread specifically so that Python won't exit while
-it's still serving, but that only helps for as long as something is running.
-In a notebook or REPL this is invisible, since the process was already going
-to stay alive on its own. In a plain script, it means the script won't exit
-at its last line while a `show()`-served tab is still open — you'll need to
-press <kbd>Ctrl+C</kbd> (or close the terminal) once you're done zooming.
+By default the server is a separate viewer process, not part of your
+script. `show()` saves the page and each decimated trace's full-resolution
+data to a temporary directory, starts the viewer, and returns. The viewer
+loads the data into memory, deletes the temporary directory, and keeps
+answering `/downsample` requests after your script has exited.
 
-If you instead see zoom/pan silently stop working and fall back to the
-original fixed decimation, check the browser console for `net::ERR_CONNECTION_REFUSED`
-on `/downsample` requests — it means the process that was serving the page
-is no longer running (e.g. it was interrupted, killed, or the terminal was
-closed), taking the server down with it.
+- **Lifetime:** the open page sends a heartbeat to the viewer and a beacon
+  when it is closed. The viewer exits shortly after the last page is gone,
+  or after about two minutes if no browser ever connects.
+- **Memory:** the viewer holds its own copy of the full-resolution data of
+  every decimated trace for as long as it runs.
+- **In-process server:** `show(detached=False)` runs the server on a
+  non-daemon thread inside your own process instead. In a plain script the
+  program then does not exit at its last line while that server is up, so
+  press <kbd>Ctrl+C</kbd> (or close the terminal) once you are done zooming.
+
+If zoom/pan stops fetching new detail and falls back to the original fixed
+decimation, check the browser console for `net::ERR_CONNECTION_REFUSED` on
+`/downsample` requests. It means the server process is no longer running,
+for example because it was killed, or because the browser suspended the
+tab long enough for the viewer to time out. Call `show()` again to get a
+fresh viewer.
 
 ## Standalone functions
 

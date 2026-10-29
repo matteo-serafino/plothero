@@ -29,6 +29,7 @@ import copy
 import enum
 import json
 import threading
+import warnings
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -250,8 +251,9 @@ class Scatter:
     def resample_range(self, x0_raw: str, x1_raw: str, n: int) -> dict:
         """Re-downsample the full-resolution data to ``n`` points within ``[x0_raw, x1_raw]``.
 
-        Used to serve higher-fidelity data for the currently zoomed-in
-        x-range — see :func:`_serve_figure_locally`. ``x0_raw``/``x1_raw``
+        Used by the server behind :meth:`Figure.show` (detached or
+        in-process) to serve higher-fidelity data for the currently
+        zoomed-in x-range. ``x0_raw``/``x1_raw``
         are whatever Plotly.js reports as the axis range (numeric strings,
         or date strings for a datetime axis).
         """
@@ -463,40 +465,50 @@ class Layout:
         return copy.deepcopy(self.data)
 
 
-def _serve_figure_locally(figure: "Figure") -> tuple[str, ThreadingHTTPServer]:
-    """Serve ``figure`` from a local HTTP server; returns ``(url, server)``.
+def _make_request_handler(body: bytes, traces: list, tracker: Any = None) -> type:
+    """Build the HTTP handler shared by the in-process server and the detached viewer.
 
-    Binds an ephemeral port on 127.0.0.1 and serves the page from memory
-    (no file written to disk). Also serves ``/downsample`` — the page's
-    zoom/pan listener (see ``Figure._dynamic_resample_js``) calls back into
-    this endpoint to re-downsample each decimated trace's full-resolution
-    data to the currently visible x-range, so zooming in reveals real detail
-    instead of an interpolation of the original fixed-size decimation.
+    Routes:
 
-    The server's thread is deliberately *not* a daemon: Python won't exit
-    the process while a non-daemon thread is still running, so the server
-    (and the URL) stays alive for as long as anything is left to do in the
-    program — including a plain script's remaining statements — instead of
-    dying the instant the last line runs, which would otherwise silently
-    break zooming before anyone gets a chance to use it. Call
-    ``server.shutdown()`` to stop it early (e.g. in tests, to avoid leaving
-    a live thread past the test that started it).
+    - ``GET /downsample?trace=i&x0=..&x1=..&n=..``: calls
+      ``traces[i].resample_range(x0, x1, n)`` and returns the result as
+      JSON (400 on bad parameters, or if ``traces[i]`` is ``None`` / not a
+      resampled trace).
+    - ``GET /heartbeat?page=<id>`` and ``POST /closed?page=<id>``: page
+      lifecycle signals, forwarded to ``tracker`` (see
+      :class:`plothero._viewer.PageTracker`). No-ops when ``tracker`` is
+      ``None``.
+    - Any other ``GET``: the figure page (``body``).
     """
-    html = figure.to_html(full_html=True, include_plotlyjs="cdn", _dynamic_resample=True)
-    body = html.encode("utf-8")
-    traces = list(figure.traces)
 
     class _Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802 (BaseHTTPRequestHandler naming)
             parsed = urlparse(self.path)
+            if tracker is not None:
+                tracker.activity()
             if parsed.path == "/downsample":
                 self._serve_downsample(parsed)
-                return
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            elif parsed.path == "/heartbeat":
+                if tracker is not None:
+                    tracker.heartbeat(self._page_id(parsed))
+                self._send(204, b"", None)
+            else:
+                self._send(200, body, "text/html; charset=utf-8")
+
+        def do_POST(self) -> None:  # noqa: N802 (BaseHTTPRequestHandler naming)
+            parsed = urlparse(self.path)
+            if tracker is not None:
+                tracker.activity()
+            if parsed.path == "/closed":
+                if tracker is not None:
+                    tracker.closed(self._page_id(parsed))
+                self._send(204, b"", None)
+            else:
+                self._send(404, b"", None)
+
+        @staticmethod
+        def _page_id(parsed) -> str:
+            return parse_qs(parsed.query).get("page", [""])[0][:64]
 
         def _serve_downsample(self, parsed) -> None:
             params = parse_qs(parsed.query)
@@ -505,12 +517,15 @@ def _serve_figure_locally(figure: "Figure") -> tuple[str, ThreadingHTTPServer]:
                 n = max(2, min(int(params.get("n", ["2000"])[0]), 50_000))
                 result = trace.resample_range(params["x0"][0], params["x1"][0], n)
                 status = 200
-            except (KeyError, IndexError, ValueError):
+            except (KeyError, IndexError, ValueError, AttributeError):
                 result = {}
                 status = 400
-            payload = json.dumps(result).encode("utf-8")
+            self._send(status, json.dumps(result).encode("utf-8"), "application/json")
+
+        def _send(self, status: int, payload: bytes, content_type: Optional[str]) -> None:
             self.send_response(status)
-            self.send_header("Content-Type", "application/json")
+            if content_type is not None:
+                self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             self.wfile.write(payload)
@@ -518,10 +533,43 @@ def _serve_figure_locally(figure: "Figure") -> tuple[str, ThreadingHTTPServer]:
         def log_message(self, format: str, *args: Any) -> None:
             pass  # silence default request logging to stderr
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
-    threading.Thread(target=server.serve_forever).start()
+    return _Handler
+
+
+def _start_server(handler: type, daemon: bool) -> tuple[str, ThreadingHTTPServer]:
+    """Bind ``handler`` to an ephemeral port on 127.0.0.1 and serve it on a new thread."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=daemon).start()
     host, port = server.server_address[:2]
     return f"http://{host}:{port}/", server
+
+
+def _serve_figure_locally(figure: "Figure") -> tuple[str, ThreadingHTTPServer]:
+    """Serve ``figure`` from a local HTTP server in this process; returns ``(url, server)``.
+
+    Used by ``Figure.show(detached=False)``. The default ``show()`` serves
+    the same handler from a separate process instead (see
+    :mod:`plothero._viewer`).
+
+    Binds an ephemeral port on 127.0.0.1 and serves the page from memory
+    (no file written to disk). Also serves ``/downsample``: the page's
+    zoom/pan listener (see ``Figure._dynamic_resample_js``) calls back into
+    this endpoint to re-downsample each decimated trace's full-resolution
+    data to the currently visible x-range, so zooming in reveals real detail
+    instead of an interpolation of the original fixed-size decimation.
+
+    The server's thread is deliberately *not* a daemon: Python won't exit
+    the process while a non-daemon thread is still running, so the server
+    (and the URL) stays alive for as long as anything is left to do in the
+    program (including a plain script's remaining statements), instead of
+    dying the instant the last line runs, which would otherwise silently
+    break zooming before anyone gets a chance to use it. Call
+    ``server.shutdown()`` to stop it early (e.g. in tests, to avoid leaving
+    a live thread past the test that started it).
+    """
+    html = figure.to_html(full_html=True, include_plotlyjs="cdn", _dynamic_resample=True)
+    handler = _make_request_handler(html.encode("utf-8"), list(figure.traces))
+    return _start_server(handler, daemon=False)
 
 
 # ---------------------------------------------------------------------------
@@ -696,6 +744,7 @@ class Figure:
         include_plotlyjs: Union[str, bool] = "cdn",
         *,
         _dynamic_resample: bool = False,
+        _heartbeat_ms: Optional[int] = None,
     ) -> str:
         """Render the figure to an HTML string.
 
@@ -764,11 +813,16 @@ class Figure:
             "  </style>\n"
         ) if fill_height else ""
 
+        # Before the Plotly.js tag, so a slow CDN load doesn't delay the
+        # page registering itself with the detached viewer.
+        heartbeat_tag = f"  {self._heartbeat_js(_heartbeat_ms)}\n" if _heartbeat_ms else ""
+
         return (
             "<!DOCTYPE html>\n"
             "<html>\n"
             "<head>\n"
             '  <meta charset="utf-8">\n'
+            f"{heartbeat_tag}"
             f"  {plotlyjs_tag}\n"
             f"{viewport_style}"
             "</head>\n"
@@ -861,32 +915,94 @@ class Figure:
             "});\n"
         )
 
+    @staticmethod
+    def _heartbeat_js(interval_ms: int) -> str:
+        """``<script>`` that keeps the detached viewer process (:mod:`plothero._viewer`) alive.
+
+        Each page load picks a random id and pings ``/heartbeat`` every
+        ``interval_ms``. ``pagehide`` sends a ``/closed`` beacon so the
+        viewer can exit promptly once the last page is gone, instead of
+        waiting for the heartbeats to time out. A page restored from the
+        back/forward cache pings again right away.
+        """
+        return (
+            "<script>\n"
+            "(function() {\n"
+            "  var page = Math.random().toString(36).slice(2) + Date.now().toString(36);\n"
+            "  function beat() {\n"
+            "    fetch('/heartbeat?page=' + page, {cache: 'no-store'}).catch(function() {});\n"
+            "  }\n"
+            "  beat();\n"
+            f"  setInterval(beat, {int(interval_ms)});\n"
+            "  window.addEventListener('pagehide', function() {\n"
+            "    if (navigator.sendBeacon) { navigator.sendBeacon('/closed?page=' + page); }\n"
+            "  });\n"
+            "  window.addEventListener('pageshow', function(evt) { if (evt.persisted) { beat(); } });\n"
+            "})();\n"
+            "</script>"
+        )
+
     def write_html(self, file: Union[str, Path], **kwargs) -> None:
         """Write the figure to an HTML file (``full_html``/``include_plotlyjs`` kwargs supported)."""
         Path(file).write_text(self.to_html(**kwargs), encoding="utf-8")
 
-    def show(self) -> "Figure":
+    def show(self, *, detached: bool = True) -> "Figure":
         """Render the figure and open it in the default web browser via a local HTTP server.
 
         Zooming/panning into a decimated trace re-fetches real full-resolution
         data for the visible range from that server, instead of just
-        interpolating the original fixed-size decimation — see
-        :func:`_serve_figure_locally`.
+        interpolating the original fixed-size decimation (see
+        :func:`_serve_figure_locally`).
 
-        That server's thread is not a daemon, so it keeps the Python process
-        itself alive for as long as it runs. In a plain script this means
-        the program won't exit at its last line while the server is still
-        up — press Ctrl+C (or close the terminal) once you're done zooming.
-        This has no visible effect in a notebook/REPL, whose process was
-        already going to stay alive on its own.
+        Args:
+            detached: If ``True`` (default), the server runs in a separate
+                background process (see :mod:`plothero._viewer`), and
+                ``show()`` returns as soon as it is up. Your script can
+                finish while the figure stays open and zooming keeps
+                working, like a MATLAB figure. That process exits on its
+                own shortly after the last browser tab showing the figure
+                is closed, and also if no browser ever connects. If the
+                viewer process cannot be started, ``show()`` warns and
+                falls back to ``detached=False``.
+
+                If ``False``, the server runs on a thread inside this
+                process. That thread is not a daemon, so it keeps the
+                process alive for as long as it runs: in a plain script the
+                program won't exit at its last line while the server is up,
+                so press Ctrl+C (or close the terminal) once you're done
+                zooming.
+
+        Returns:
+            The figure itself, for chaining.
         """
-        url, _server = _serve_figure_locally(self)
-        if any(trace.was_downsampled() for trace in self.traces):
-            print(
-                f"plothero: serving {url} -- this process will keep running so "
-                "zooming/panning can keep re-fetching full-resolution data. "
-                "Press Ctrl+C to stop."
-            )
+        downsampled = any(trace.was_downsampled() for trace in self.traces)
+        if detached:
+            from plothero import _viewer
+
+            try:
+                url = _viewer.launch(self).url
+            except (OSError, RuntimeError) as exc:
+                warnings.warn(
+                    f"plothero: could not start the detached viewer process ({exc}); "
+                    "serving the figure from this process instead.",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
+                return self.show(detached=False)
+            if downsampled:
+                print(
+                    f"plothero: serving {url} from a background viewer process -- "
+                    "zooming/panning keeps re-fetching full-resolution data after this "
+                    "script exits. The viewer stops when the page is closed."
+                )
+        else:
+            url, _server = _serve_figure_locally(self)
+            if downsampled:
+                print(
+                    f"plothero: serving {url} -- this process will keep running so "
+                    "zooming/panning can keep re-fetching full-resolution data. "
+                    "Press Ctrl+C to stop."
+                )
         webbrowser.open(url)
         return self
 

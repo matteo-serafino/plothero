@@ -7,8 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `Figure.show(detached=False)` keyword-only opt-out that serves the figure
+  from a thread inside the calling process, as `show()` did before.
+- `examples/walkthrough/10_detached_show.py`: plots the household power
+  dataset with the detached `show()`, keeps processing, then plots the
+  result with `show(detached=False)`. The walkthrough README now explains
+  that the scripts finish while their plots stay usable.
+- `examples/ppg.py`: a synthetic PPG signal (6 million samples at 64 Hz,
+  about a day) built from a two-harmonic sawtooth pulse, a DC offset,
+  slow heart rate variability, respiratory wander and modulation, drift,
+  and noise, plotted once per downsampling method (`MINMAX`, `LTTB`, `M4`)
+  with the detached `show()`.
+
 ### Changed
 
+- `Figure.show()` now serves the figure from a separate background viewer
+  process (`plothero._viewer`) and returns immediately, so a script that
+  processes data and then plots it exits normally while the figure stays
+  open and zoom re-downsampling keeps working. The viewer exits on its own
+  shortly after the last browser tab showing the figure is closed, or if
+  no browser connects within about two minutes. Trace data is handed over
+  through a temporary `.npz` file that the viewer deletes as soon as it has
+  loaded it. If the viewer cannot be started, `show()` warns and falls back
+  to the in-process server.
+- Migrating from Plotly guide: `fig.show()` moved from "What behaves the
+  same" to "What's different", covering the background viewer process,
+  `detached=False`, and Plotly's unsupported `show()` arguments.
+- The `/downsample` endpoint now answers `400` for a trace that is not a
+  downsampled `Scatter` (for example a `Bar`), instead of dropping the
+  connection.
 - Project logo now has a transparent background, so it blends with the docs
   website theme.
 - Downsampling guide: new "Choosing a method" section on the trade-offs
