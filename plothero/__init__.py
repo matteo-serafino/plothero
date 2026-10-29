@@ -3,13 +3,13 @@
 Use it like ``plotly.graph_objects``::
 
     import numpy as np
-    import plothero.graph_objects as go
+    import plothero as ph
 
     t = np.linspace(0, 60, 5_000_000)
     y = np.sin(2 * np.pi * 1.2 * t)
 
-    fig = go.Figure()
-    fig.add_trace(go.Scatter(x=t, y=y, mode="lines", name="signal"))
+    fig = ph.Figure()
+    fig.add_trace(ph.Scatter(x=t, y=y, mode="lines", name="signal"))
     fig.update_layout(title="Signal", xaxis_title="Time (s)", yaxis_title="Amplitude")
     fig.show()
 

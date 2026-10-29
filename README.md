@@ -10,10 +10,12 @@ smoothly. For everything else, use Plotly directly.
 
 `plothero.graph_objects` mirrors `plotly.graph_objects` closely enough that
 most `Figure`/`Scatter` code works after just swapping the import. The
-difference: traces above a size threshold (default 5 000 points) are
-automatically decimated with a Rust-accelerated LTTB, Min/Max, or M4
-algorithm before being handed to Plotly.js, so a 5-million-point signal
-still pans and zooms smoothly in the browser.
+whole public API is also available from the top-level package, so the
+examples use `import plothero as ph`. The difference: traces above a size
+threshold (default 5 000 points) are automatically decimated with a
+Rust-accelerated LTTB, Min/Max, or M4 algorithm before being handed to
+Plotly.js, so a 5-million-point signal still pans and zooms smoothly in the
+browser.
 
 ---
 
@@ -86,13 +88,13 @@ pytest
 
 ```python
 import numpy as np
-import plothero.graph_objects as go
+import plothero as ph
 
 t = np.linspace(0, 60, 5_000_000)  # 5M points
 y = np.sin(2 * np.pi * 1.2 * t) + 0.1 * np.random.randn(len(t))
 
-fig = go.Figure()
-fig.add_trace(go.Scatter(x=t, y=y, mode="lines", name="PPG",
+fig = ph.Figure()
+fig.add_trace(ph.Scatter(x=t, y=y, mode="lines", name="PPG",
                           line=dict(color="#e41a1c", width=1)))
 fig.update_layout(title="PPG Signal", xaxis_title="Time (s)", yaxis_title="Amplitude")
 fig.show()               # opens in the default browser
@@ -102,9 +104,10 @@ html = fig.to_html()     # HTML string, for notebooks / dashboards
 `x` accepts numeric arrays, `datetime64`, or a pandas `DatetimeIndex` —
 datetime handling is automatic, same as real Plotly.
 
-The same figure built with real Plotly is identical code, just a different
-import — but rendering 5M raw points client-side is slow to pan/zoom (or
-crashes the tab entirely) without plothero's downsampling:
+The same figure built with real Plotly uses the same calls, only under
+`plotly.graph_objects` instead of `ph`. Rendering 5M raw points client-side
+is slow to pan/zoom (or crashes the tab entirely) without plothero's
+downsampling:
 
 ```python
 import numpy as np
@@ -191,10 +194,9 @@ real Plotly, additive only):
 | `downsample_method` | `DownsampleMethod` | `MINMAX` | `MINMAX` (preserves peaks/troughs — best for biomedical signals), `M4` (like `MINMAX` but also keeps each bucket's first/last sample, at up to 2x the point cost), `LTTB` (best visual fidelity for smooth signals), or `NONE`. |
 
 ```python
-from plothero import DownsampleMethod
-import plothero.graph_objects as go
+import plothero as ph
 
-go.Scatter(x=t, y=y, mode="lines", downsample_method=DownsampleMethod.LTTB,
+ph.Scatter(x=t, y=y, mode="lines", downsample_method=ph.DownsampleMethod.LTTB,
            downsample_threshold=2_000)
 ```
 
@@ -218,12 +220,11 @@ with a grid of axes; `row`/`col` (1-indexed, row 1 = top) route traces and
 axis updates to a specific panel:
 
 ```python
-from plothero.subplots import make_subplots
-import plothero.graph_objects as go
+import plothero as ph
 
-fig = make_subplots(rows=1, cols=2, subplot_titles=("Raw", "Filtered"))
-fig.add_trace(go.Scatter(x=t, y=raw, name="raw"), row=1, col=1)
-fig.add_trace(go.Scatter(x=t, y=filtered, name="filtered"), row=1, col=2)
+fig = ph.make_subplots(rows=1, cols=2, subplot_titles=("Raw", "Filtered"))
+fig.add_trace(ph.Scatter(x=t, y=raw, name="raw"), row=1, col=1)
+fig.add_trace(ph.Scatter(x=t, y=filtered, name="filtered"), row=1, col=2)
 fig.update_xaxes(title="Time (s)", row=1, col=1)
 fig.show()
 ```
@@ -234,15 +235,15 @@ Supports `shared_xaxes`/`shared_yaxes`, `horizontal_spacing`/`vertical_spacing`,
 ### Standalone downsampling functions
 
 ```python
-from plothero import lttb_downsample, minmax_downsample, m4_downsample
 import numpy as np
+import plothero as ph
 
 t = np.linspace(0, 10, 1_000_000, dtype=np.float64)
 y = np.sin(t)
 
-t_small, y_small = lttb_downsample(t, y, threshold=2_000)
-t_small, y_small = minmax_downsample(t, y, n_out=2_000)
-t_small, y_small = m4_downsample(t, y, n_out=2_000)
+t_small, y_small = ph.lttb_downsample(t, y, threshold=2_000)
+t_small, y_small = ph.minmax_downsample(t, y, n_out=2_000)
+t_small, y_small = ph.m4_downsample(t, y, n_out=2_000)
 ```
 
 ### Migrating from `plotly`
@@ -251,6 +252,10 @@ t_small, y_small = m4_downsample(t, y, n_out=2_000)
 -import plotly.graph_objects as go
 +import plothero.graph_objects as go
 ```
+
+The `go` alias keeps existing Plotly code unchanged. For new code, prefer
+`import plothero as ph`, which exposes the same objects (`ph.Figure`,
+`ph.Scatter`, `ph.make_subplots`, ...).
 
 Trace/layout construction, `add_trace`, `update_layout`, `to_html`, `show`,
 `make_subplots`, and Jupyter rendering all behave the same way. `Scatter`,
@@ -281,8 +286,8 @@ pure-Python fallback in `downsample.py` is used automatically — same
 results, slower on large arrays. Check which backend is active with:
 
 ```python
-from plothero import rust_available
-print(rust_available())
+import plothero as ph
+print(ph.rust_available())
 ```
 
 ---
@@ -319,7 +324,7 @@ as `plothero._core` directly into your active virtual environment — no
 `pip install` round-trip needed. Confirm it worked:
 
 ```bash
-python -c "from plothero import rust_available; print(rust_available())"  # True
+python -c "import plothero as ph; print(ph.rust_available())"  # True
 ```
 
 If you skip steps 2–3, `plothero` still imports and works correctly — it

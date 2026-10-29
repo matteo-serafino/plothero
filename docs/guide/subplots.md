@@ -1,16 +1,16 @@
 # Subplots
 
-`plothero.subplots.make_subplots` mirrors `plotly.subplots.make_subplots`:
-it builds a `Figure` pre-populated with a grid of axes, and `row`/`col`
-(1-indexed, row 1 = top) route traces and axis updates to a specific panel.
+`ph.make_subplots` (also available as `plothero.subplots.make_subplots`)
+mirrors `plotly.subplots.make_subplots`: it builds a `Figure` pre-populated
+with a grid of axes, and `row`/`col` (1-indexed, row 1 = top) route traces
+and axis updates to a specific panel.
 
 ```python
-from plothero.subplots import make_subplots
-import plothero.graph_objects as go
+import plothero as ph
 
-fig = make_subplots(rows=1, cols=2, subplot_titles=("Raw", "Filtered"))
-fig.add_trace(go.Scatter(x=t, y=raw, name="raw"), row=1, col=1)
-fig.add_trace(go.Scatter(x=t, y=filtered, name="filtered"), row=1, col=2)
+fig = ph.make_subplots(rows=1, cols=2, subplot_titles=("Raw", "Filtered"))
+fig.add_trace(ph.Scatter(x=t, y=raw, name="raw"), row=1, col=1)
+fig.add_trace(ph.Scatter(x=t, y=filtered, name="filtered"), row=1, col=2)
 fig.update_xaxes(title="Time (s)", row=1, col=1)
 fig.update_xaxes(title="Time (s)", row=1, col=2)
 fig.update_layout(title="Signal processing")
@@ -39,7 +39,7 @@ Both `add_trace`/`add_scatter` and `update_xaxes`/`update_yaxes` accept
 `row`/`col`:
 
 ```python
-fig = make_subplots(rows=2, cols=1, shared_xaxes=True)
+fig = ph.make_subplots(rows=2, cols=1, shared_xaxes=True)
 fig.add_scatter(x=t, y=y1, row=1, col=1)
 fig.add_scatter(x=t, y=y2, row=2, col=1)
 fig.update_yaxes(title="Channel 1", row=1, col=1)
@@ -63,7 +63,7 @@ Calling `update_xaxes()`/`update_yaxes()` **without** `row`/`col` updates
 single axis on a non-subplot figure) — matching Plotly:
 
 ```python
-fig = make_subplots(rows=2, cols=2)
+fig = ph.make_subplots(rows=2, cols=2)
 fig.update_xaxes(showgrid=False)  # applies to all four panels
 fig.update_xaxes(title="Only this one", row=1, col=2)  # this panel only
 ```

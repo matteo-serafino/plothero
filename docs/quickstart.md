@@ -3,10 +3,10 @@
 ## A simple figure
 
 ```python
-import plothero.graph_objects as go
+import plothero as ph
 
-fig = go.Figure()
-fig.add_trace(go.Scatter(x=[1, 2, 3, 4], y=[0.1, 0.4, 0.2, 0.9], name="raw"))
+fig = ph.Figure()
+fig.add_trace(ph.Scatter(x=[1, 2, 3, 4], y=[0.1, 0.4, 0.2, 0.9], name="raw"))
 fig.update_layout(title="My first plot", xaxis_title="x", yaxis_title="y")
 fig.show()  # opens in the default browser
 ```
@@ -29,13 +29,13 @@ you actually zoom.
 
 ```python
 import numpy as np
-import plothero.graph_objects as go
+import plothero as ph
 
 t = np.linspace(0, 60, 5_000_000)  # 5M points
 y = np.sin(2 * np.pi * 1.2 * t) + 0.1 * np.random.randn(len(t))
 
-fig = go.Figure()
-fig.add_trace(go.Scatter(
+fig = ph.Figure()
+fig.add_trace(ph.Scatter(
     x=t, y=y, mode="lines", name="PPG",
     line=dict(color="#e41a1c", width=1),
 ))
@@ -57,8 +57,9 @@ for the page to call back into.
 
 ### The same figure with real Plotly
 
-Only the import changes — but rendering 5M raw points client-side is slow
-to pan/zoom (or crashes the tab entirely) without plothero's downsampling:
+Real Plotly uses the same calls, only under `plotly.graph_objects` instead
+of `ph`. Rendering 5M raw points client-side is slow to pan/zoom (or
+crashes the tab entirely) without plothero's downsampling:
 
 ```python
 import numpy as np
@@ -85,8 +86,8 @@ handling is automatic, exactly like real Plotly:
 import pandas as pd
 
 ts = pd.date_range("2024-01-01", periods=1_000_000, freq="4ms")
-fig = go.Figure()
-fig.add_trace(go.Scatter(x=ts, y=y[: len(ts)], name="signal"))
+fig = ph.Figure()
+fig.add_trace(ph.Scatter(x=ts, y=y[: len(ts)], name="signal"))
 fig.update_layout(xaxis_title="Datetime")
 fig.show()
 ```
@@ -94,11 +95,9 @@ fig.show()
 ## Multi-panel figures
 
 ```python
-from plothero.subplots import make_subplots
-
-fig = make_subplots(rows=1, cols=2, subplot_titles=("Raw", "Filtered"))
-fig.add_trace(go.Scatter(x=t, y=y, name="raw"), row=1, col=1)
-fig.add_trace(go.Scatter(x=t, y=y, name="filtered"), row=1, col=2)
+fig = ph.make_subplots(rows=1, cols=2, subplot_titles=("Raw", "Filtered"))
+fig.add_trace(ph.Scatter(x=t, y=y, name="raw"), row=1, col=1)
+fig.add_trace(ph.Scatter(x=t, y=y, name="filtered"), row=1, col=2)
 fig.show()
 ```
 

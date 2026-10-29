@@ -14,7 +14,9 @@ is often the interesting event, and a naive "keep every Nth point" strategy
 would silently drop it.
 
 ```python
-go.Scatter(x=t, y=y, downsample_method=DownsampleMethod.MINMAX)
+import plothero as ph
+
+ph.Scatter(x=t, y=y, downsample_method=ph.DownsampleMethod.MINMAX)
 ```
 
 ## `DownsampleMethod.M4`
@@ -28,8 +30,7 @@ the point budget of Min/Max for the same number of buckets, so pair it with
 a correspondingly smaller `downsample_threshold` if render size matters.
 
 ```python
-from plothero import DownsampleMethod
-go.Scatter(x=t, y=y, downsample_method=DownsampleMethod.M4, downsample_threshold=2_500)
+ph.Scatter(x=t, y=y, downsample_method=ph.DownsampleMethod.M4, downsample_threshold=2_500)
 ```
 
 ## `DownsampleMethod.LTTB`
@@ -40,8 +41,7 @@ average of the next bucket. This tends to produce a visually smoother curve
 than Min/Max for continuous, non-spiky signals.
 
 ```python
-from plothero import DownsampleMethod
-go.Scatter(x=t, y=y, downsample_method=DownsampleMethod.LTTB, downsample_threshold=2_000)
+ph.Scatter(x=t, y=y, downsample_method=ph.DownsampleMethod.LTTB, downsample_threshold=2_000)
 ```
 
 ## `DownsampleMethod.NONE`
@@ -134,14 +134,14 @@ The downsampling functions are also directly importable, independent of
 another plotting library entirely:
 
 ```python
-from plothero import lttb_downsample, minmax_downsample
 import numpy as np
+import plothero as ph
 
 t = np.linspace(0, 10, 1_000_000, dtype=np.float64)
 y = np.sin(t)
 
-t_small, y_small = lttb_downsample(t, y, threshold=2_000)
-t_small, y_small = minmax_downsample(t, y, n_out=2_000)
+t_small, y_small = ph.lttb_downsample(t, y, threshold=2_000)
+t_small, y_small = ph.minmax_downsample(t, y, n_out=2_000)
 ```
 
 ## Rust vs. pure-Python
@@ -155,8 +155,8 @@ with numpy and run at about the same speed as Rust (measured with a release
 build on 2 million samples). Check which is active:
 
 ```python
-from plothero import rust_available
-print(rust_available())
+import plothero as ph
+print(ph.rust_available())
 ```
 
 Full parameter details: [API reference → downsample](../api/downsample.md).

@@ -3,11 +3,11 @@
 ## `Figure`
 
 ```python
-import plothero.graph_objects as go
+import plothero as ph
 
-fig = go.Figure()               # empty figure
-fig = go.Figure(data=[...])     # from a list of Scatter instances or dicts
-fig = go.Figure(data=[...], layout={"title": "T"})
+fig = ph.Figure()               # empty figure
+fig = ph.Figure(data=[...])     # from a list of Scatter instances or dicts
+fig = ph.Figure(data=[...], layout={"title": "T"})
 ```
 
 | Method | Description |
@@ -39,7 +39,7 @@ Calling `add_trace` with an unsupported trace type dict (anything other than
 Accepts the same keywords as `plotly.graph_objects.Scatter`:
 
 ```python
-go.Scatter(
+ph.Scatter(
     x=x, y=y,
     mode="lines",                       # "lines", "markers", "lines+markers"
     name="trace 0",
@@ -59,9 +59,9 @@ Like real Plotly, nested properties can be set with a flat keyword instead
 of a `dict`:
 
 ```python
-go.Scatter(x=x, y=y, line_color="red", line_width=2, marker_size=8)
+ph.Scatter(x=x, y=y, line_color="red", line_width=2, marker_size=8)
 # equivalent to:
-go.Scatter(x=x, y=y, line=dict(color="red", width=2), marker=dict(size=8))
+ph.Scatter(x=x, y=y, line=dict(color="red", width=2), marker=dict(size=8))
 ```
 
 See [`expand_underscore`][plothero.graph_objects.expand_underscore] for the
@@ -100,7 +100,7 @@ Plotly still works unchanged and gets sane defaults:
 Accepts the same keywords as `plotly.graph_objects.Bar`:
 
 ```python
-go.Bar(
+ph.Bar(
     x=["a", "b", "c"], y=[10, 20, 15],
     name="trace 0",
     orientation="v",                    # "v" or "h"
@@ -119,7 +119,7 @@ way as `Scatter`.
 Accepts the same keywords as `plotly.graph_objects.Heatmap`:
 
 ```python
-go.Heatmap(
+ph.Heatmap(
     z=[[1, 20, 30], [20, 1, 60], [30, 60, 1]],
     x=["a", "b", "c"], y=["x", "y", "z"],
     colorscale="Viridis",
@@ -134,9 +134,9 @@ way as `Scatter`.
 ## `Layout`
 
 ```python
-from plothero.graph_objects import Layout
+import plothero as ph
 
-layout = Layout(title="My Plot", xaxis_title="Time")
+layout = ph.Layout(title="My Plot", xaxis_title="Time")
 layout.update(yaxis_title="Amplitude")   # deep-merges into existing keys
 ```
 

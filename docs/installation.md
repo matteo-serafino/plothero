@@ -68,6 +68,6 @@ pytest
 ## Verifying the Rust extension is active
 
 ```python
-from plothero import rust_available
-print(rust_available())  # True once the extension is compiled
+import plothero as ph
+print(ph.rust_available())  # True once the extension is compiled
 ```

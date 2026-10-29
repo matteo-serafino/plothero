@@ -1,14 +1,15 @@
 """Plotly-compatible ``make_subplots``: build multi-panel figure grids.
 
 Mirrors ``plotly.subplots.make_subplots`` closely enough that most code
-written for it works unchanged after swapping the import::
+written for it works unchanged after swapping the import to
+``from plothero.subplots import make_subplots``. ``make_subplots`` is also
+exported by the top-level package, which is the recommended style::
 
-    from plothero.subplots import make_subplots
-    import plothero.graph_objects as go
+    import plothero as ph
 
-    fig = make_subplots(rows=1, cols=2, subplot_titles=("Raw", "Filtered"))
-    fig.add_trace(go.Scatter(x=t, y=raw, name="raw"), row=1, col=1)
-    fig.add_trace(go.Scatter(x=t, y=filtered, name="filtered"), row=1, col=2)
+    fig = ph.make_subplots(rows=1, cols=2, subplot_titles=("Raw", "Filtered"))
+    fig.add_trace(ph.Scatter(x=t, y=raw, name="raw"), row=1, col=1)
+    fig.add_trace(ph.Scatter(x=t, y=filtered, name="filtered"), row=1, col=2)
     fig.update_layout(title="Signal")
     fig.show()
 

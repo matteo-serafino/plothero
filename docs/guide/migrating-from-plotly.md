@@ -8,6 +8,11 @@ one-line import swap:
 +import plothero.graph_objects as go
 ```
 
+The `go` alias keeps existing Plotly code unchanged. For new code, prefer
+`import plothero as ph`, which exposes the same objects at the top level
+(`ph.Figure`, `ph.Scatter`, `ph.make_subplots`, ...). The rest of this
+documentation uses the `ph` style.
+
 ## What behaves the same
 
 - `Figure()`, `Figure(data=[...], layout={...})`
@@ -25,9 +30,9 @@ one-line import swap:
 - Passthrough of any trace/layout keyword not explicitly modeled (`text`,
   `hovertemplate`, `fill`, `legend`, `margin`, `plot_bgcolor`, ...) straight
   into the Plotly.js JSON spec
-- `from plothero.subplots import make_subplots` — multi-panel figures, with
-  `fig.add_trace(trace, row=..., col=...)` and `fig.update_xaxes(row=..., col=...)`
-  placing/targeting a specific panel. See
+- `ph.make_subplots` (or `from plothero.subplots import make_subplots`) for
+  multi-panel figures, with `fig.add_trace(trace, row=..., col=...)` and
+  `fig.update_xaxes(row=..., col=...)` placing/targeting a specific panel. See
   [Guide → Subplots](subplots.md).
 
 ## What's different
@@ -53,10 +58,10 @@ other direction too — take a dict-based `plotly.graph_objects.Figure` spec
 (`fig.to_dict()` from real Plotly) and feed it into `plothero`'s `Figure`:
 
 ```python
-import plothero.graph_objects as go
+import plothero as ph
 
 spec = real_plotly_fig.to_dict()
-fig = go.Figure(data=spec["data"], layout=spec["layout"])
+fig = ph.Figure(data=spec["data"], layout=spec["layout"])
 ```
 
 as long as every trace in `spec["data"]` has a `"type"` of `"scatter"`,

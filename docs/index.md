@@ -10,20 +10,22 @@ smoothly. For everything else, use Plotly directly.
 
 `plothero.graph_objects` mirrors `plotly.graph_objects` closely enough that
 most `Figure`/`Scatter` code works after just swapping the import. The
-difference: traces above a size threshold (default 5 000 points) are
-automatically decimated with a Rust-accelerated LTTB, Min/Max, or M4
-algorithm before being handed to Plotly.js, so a 5-million-point signal
-still pans and zooms smoothly in the browser.
+whole public API is also available from the top-level package, so the
+examples use `import plothero as ph`. The difference: traces above a size
+threshold (default 5 000 points) are automatically decimated with a
+Rust-accelerated LTTB, Min/Max, or M4 algorithm before being handed to
+Plotly.js, so a 5-million-point signal still pans and zooms smoothly in the
+browser.
 
 ```python
 import numpy as np
-import plothero.graph_objects as go
+import plothero as ph
 
 t = np.linspace(0, 60, 5_000_000)  # 5M points
 y = np.sin(2 * np.pi * 1.2 * t) + 0.1 * np.random.randn(len(t))
 
-fig = go.Figure()
-fig.add_trace(go.Scatter(x=t, y=y, mode="lines", name="PPG",
+fig = ph.Figure()
+fig.add_trace(ph.Scatter(x=t, y=y, mode="lines", name="PPG",
                           line=dict(color="#e41a1c", width=1)))
 fig.update_layout(title="PPG Signal", xaxis_title="Time (s)", yaxis_title="Amplitude")
 fig.show()

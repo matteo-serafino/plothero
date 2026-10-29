@@ -1,12 +1,15 @@
 """Plotly-compatible graph objects: ``Figure``, ``Scatter``, ``Bar``, ``Heatmap``, ``Layout``.
 
 Mirrors the ``plotly.graph_objects`` API surface closely enough that most
-code written for it works unchanged after swapping the import::
+code written for it works unchanged after swapping the import to
+``import plothero.graph_objects as go``. ``Figure``, ``Scatter``, ``Bar``,
+``Heatmap``, and ``Layout`` are also exported by the top-level package, which
+is the recommended style::
 
-    import plothero.graph_objects as go
+    import plothero as ph
 
-    fig = go.Figure()
-    fig.add_trace(go.Scatter(x=t, y=y, mode="lines", name="signal",
+    fig = ph.Figure()
+    fig.add_trace(ph.Scatter(x=t, y=y, mode="lines", name="signal",
                               line=dict(color="#e41a1c", width=1)))
     fig.update_layout(title="Signal", xaxis_title="Time (s)")
     fig.show()
@@ -530,8 +533,8 @@ class Figure:
 
     Mirrors ``plotly.graph_objects.Figure``::
 
-        fig = Figure()
-        fig.add_trace(Scatter(x=t, y=y, name="signal"))
+        fig = ph.Figure()
+        fig.add_trace(ph.Scatter(x=t, y=y, name="signal"))
         fig.update_layout(title="Signal", xaxis_title="Time (s)")
         fig.show()
         html = fig.to_html()

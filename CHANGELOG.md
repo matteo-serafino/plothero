@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Corrected the Rust vs pure-Python speed claim in the README, docs, and
   `AGENTS.md`: only LTTB's fallback is much slower (about 60×); `MINMAX` and
   `M4` run at about the same speed.
+- Documentation snippets (README, docs website, and docstrings) now use
+  `import plothero as ph` (`ph.Figure`, `ph.Scatter`, `ph.make_subplots`,
+  ...). The migration guide still documents the
+  `import plothero.graph_objects as go` drop-in swap for existing Plotly code
+  ([#11](https://github.com/matteo-serafino/plothero/issues/11)).
 
 ## [0.3.0] - 2026-09-19
 

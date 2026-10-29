@@ -30,7 +30,7 @@ as `plothero._core` directly into your active virtual environment — no
 `pip install` round-trip needed. Confirm it worked:
 
 ```bash
-python -c "from plothero import rust_available; print(rust_available())"  # True
+python -c "import plothero as ph; print(ph.rust_available())"  # True
 ```
 
 If you skip steps 2–3, `plothero` still imports and works correctly — it
