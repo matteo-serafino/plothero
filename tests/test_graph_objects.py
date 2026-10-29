@@ -1,4 +1,5 @@
 import json
+import sys
 
 import numpy as np
 import pandas as pd
@@ -140,6 +141,74 @@ class TestScatter:
 
         assert 40 <= len(result["x"]) <= 60  # ~500ms window at 10ms sampling
         assert result["x"][0].startswith("2024-01-01T00:00:0")
+
+    @pytest.mark.parametrize(
+        ("x0", "x1"),
+        [
+            ("2026-01-01 00:05:00", "2026-01-01 00:10:00"),
+            ("2026-01-01 00:05:00.5", "2026-01-01 00:10:00.25"),
+            ("2026-01-01 00:05:00", "2026-01-01 00:10:00.5"),
+            ("2026-01-01 00:05:00.5", "2026-01-01 00:10:00"),
+            ("2026-01-01", "2026-01-01 00:10:00"),
+        ],
+    )
+    def test_resample_range_datetime_bounds_with_different_precision(self, x0, x1):
+        # Plotly.js trims trailing zeros from range strings, so the two
+        # bounds can differ in precision (issue #15). Every combination
+        # must resample the requested window instead of raising.
+        ts = pd.date_range("2026-01-01", periods=100_000, freq="s")
+        s = Scatter(x=ts, y=np.arange(len(ts), dtype=np.float64))
+
+        result = s.resample_range(x0, x1, n=1_000)
+
+        lo, hi = pd.Timestamp(x0), pd.Timestamp(x1)
+        step = pd.Timedelta("1s")  # one extra sample past each edge
+        x_out = pd.to_datetime(result["x"])
+        assert ((x_out >= lo - step) & (x_out <= hi + step)).all()
+        assert len(x_out) >= int(((ts >= lo) & (ts <= hi)).sum())
+
+    def test_resample_range_datetime_bounds_order_independent(self):
+        ts = pd.date_range("2026-01-01", periods=100_000, freq="s")
+        s = Scatter(x=ts, y=np.arange(len(ts), dtype=np.float64))
+        forward = s.resample_range("2026-01-01 00:05:00", "2026-01-01 00:10:00.5", n=1_000)
+        backward = s.resample_range("2026-01-01 00:10:00.5", "2026-01-01 00:05:00", n=1_000)
+        assert forward == backward
+
+    @pytest.mark.parametrize(
+        ("x0", "x1"),
+        [
+            ("2026-01-01 00:05:00", "2026-01-01 00:10:00.5"),
+            ("2026-01-01 00:10:00.5", "2026-01-01 00:05:00"),
+            ("2026-01-01", "2026-01-01 00:10:00"),
+        ],
+    )
+    def test_resample_range_datetime_bounds_without_pandas(self, monkeypatch, x0, x1):
+        # pandas is an optional dependency and numpy datetime64 x data works
+        # without it, so zooming must not depend on pandas either.
+        x = np.arange("2026-01-01", "2026-01-02", dtype="datetime64[s]")
+        s = Scatter(x=x, y=np.arange(len(x), dtype=np.float64))
+        expected = s.resample_range(x0, x1, n=1_000)
+
+        monkeypatch.setitem(sys.modules, "pandas", None)
+        with pytest.raises(ImportError):
+            import pandas  # noqa: F401
+
+        assert s.resample_range(x0, x1, n=1_000) == expected
+
+    @pytest.mark.parametrize("bad", ["not-a-date", "", "NaT"])
+    def test_resample_range_datetime_rejects_unparseable_bound_without_pandas(self, monkeypatch, bad):
+        x = np.arange("2026-01-01", "2026-01-02", dtype="datetime64[s]")
+        s = Scatter(x=x, y=np.arange(len(x), dtype=np.float64))
+        monkeypatch.setitem(sys.modules, "pandas", None)
+        with pytest.raises(ValueError):
+            s.resample_range(bad, "2026-01-01 00:10:00", n=100)
+
+    @pytest.mark.parametrize("bad", ["not-a-date", "", "NaT"])
+    def test_resample_range_datetime_rejects_unparseable_bound(self, bad):
+        ts = pd.date_range("2026-01-01", periods=1_000, freq="s")
+        s = Scatter(x=ts, y=np.arange(len(ts), dtype=np.float64))
+        with pytest.raises(ValueError):
+            s.resample_range(bad, "2026-01-01 00:10:00", n=100)
 
 
 class TestBar:
@@ -626,6 +695,53 @@ class TestServeFigureLocally:
             with urllib.request.urlopen(f"{url}downsample?trace=0&x0=100000&x1=100100&n=200", timeout=5) as resp:
                 data = json.loads(resp.read())
             assert len(data["x"]) >= 90  # ~100 real samples in that 100-unit window
+        finally:
+            server.shutdown()
+
+    def test_downsample_endpoint_accepts_datetime_bounds_with_different_precision(self):
+        import json
+        import urllib.parse
+        import urllib.request
+
+        from plothero.graph_objects import _serve_figure_locally
+
+        ts = pd.date_range("2026-01-01", periods=100_000, freq="s")
+        fig = Figure()
+        fig.add_trace(Scatter(x=ts, y=np.arange(len(ts), dtype=np.float64), downsample_threshold=1_000))
+
+        x0, x1 = "2026-01-01 00:05:00", "2026-01-01 00:10:00.5"
+        query = urllib.parse.urlencode({"trace": 0, "x0": x0, "x1": x1, "n": 1_000})
+        url, server = _serve_figure_locally(fig)
+        try:
+            with urllib.request.urlopen(f"{url}downsample?{query}", timeout=5) as resp:
+                status = resp.status
+                data = json.loads(resp.read())
+        finally:
+            server.shutdown()
+
+        assert status == 200
+        x_out = pd.to_datetime(data["x"])
+        step = pd.Timedelta("1s")  # one extra sample past each edge
+        assert ((x_out >= pd.Timestamp(x0) - step) & (x_out <= pd.Timestamp(x1) + step)).all()
+        assert len(x_out) >= 300  # ~300 real samples in that 5-minute window
+
+    def test_downsample_endpoint_rejects_unparseable_datetime_bound(self):
+        import urllib.error
+        import urllib.parse
+        import urllib.request
+
+        from plothero.graph_objects import _serve_figure_locally
+
+        ts = pd.date_range("2026-01-01", periods=1_000, freq="s")
+        fig = Figure()
+        fig.add_trace(Scatter(x=ts, y=np.arange(len(ts), dtype=np.float64)))
+
+        query = urllib.parse.urlencode({"trace": 0, "x0": "not-a-date", "x1": "2026-01-01 00:10:00", "n": 100})
+        url, server = _serve_figure_locally(fig)
+        try:
+            with pytest.raises(urllib.error.HTTPError) as exc_info:
+                urllib.request.urlopen(f"{url}downsample?{query}", timeout=5)
+            assert exc_info.value.code == 400
         finally:
             server.shutdown()
 

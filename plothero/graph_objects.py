@@ -165,6 +165,33 @@ def to_numeric(x) -> tuple[np.ndarray, bool]:
     return np.ascontiguousarray(arr, dtype=np.float64), False
 
 
+def _datetime_bound_to_seconds(raw: str) -> float:
+    """Parse one datetime axis bound reported by Plotly.js to seconds-since-epoch.
+
+    Plotly.js trims trailing zeros, so the two bounds of a range can differ
+    in precision (e.g. ``2026-01-01`` vs ``2026-01-01 00:10:00.5``). Parsing
+    each bound on its own as ISO-8601 avoids pandas inferring one format
+    from the first value and rejecting the second. Raises ``ValueError``
+    for a bound that is not a valid ISO-8601 date.
+
+    pandas is optional: without it, numpy parses the bound instead. numpy
+    handles the zero-padded, timezone-free strings Plotly.js reports after
+    a zoom, but is stricter than pandas for other inputs (e.g. timezone
+    suffixes), so pandas stays the first choice when installed.
+    """
+    try:
+        import pandas as pd
+    except ImportError:
+        dt = np.datetime64(raw, "ns")
+        ns = None if np.isnat(dt) else int(dt.astype(np.int64))
+    else:
+        ts = pd.to_datetime(raw, format="ISO8601")
+        ns = None if pd.isna(ts) else ts.value
+    if ns is None:
+        raise ValueError(f"invalid datetime range bound: {raw!r}")
+    return ns / 1e9
+
+
 def numeric_to_iso(x_seconds: np.ndarray) -> list[str]:
     """Convert float64 seconds-since-epoch back to ISO-8601 strings."""
     ns = (x_seconds * 1e9).astype("datetime64[ns]")
@@ -259,7 +286,7 @@ class Scatter:
         """
         x, y = self.x_numeric, self.y
         if self.x_is_datetime:
-            bounds, _ = to_numeric(np.array([x0_raw, x1_raw], dtype=object))
+            bounds = np.array([_datetime_bound_to_seconds(x0_raw), _datetime_bound_to_seconds(x1_raw)])
         else:
             bounds = np.array([float(x0_raw), float(x1_raw)], dtype=np.float64)
         lo, hi = float(bounds.min()), float(bounds.max())

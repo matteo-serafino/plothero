@@ -51,6 +51,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `import plothero.graph_objects as go` drop-in swap for existing Plotly code
   ([#11](https://github.com/matteo-serafino/plothero/issues/11)).
 
+### Fixed
+
+- Zooming into a decimated trace on a datetime x-axis now reloads
+  full-resolution data when the two range bounds reported by Plotly.js use
+  different string precision (e.g. `2026-01-01` vs `2026-01-01 00:10:00.5`).
+  `Scatter.resample_range` parses each bound on its own as ISO-8601, so
+  `/downsample` no longer answers 400 for these ranges.
+
 ## [0.3.0] - 2026-09-19
 
 ### Added
