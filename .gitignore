@@ -21,3 +21,7 @@ wheels/
 
 # macOS
 .DS_Store
+
+# Walkthrough: downloaded dataset and exported figures
+/examples/walkthrough/data/
+/examples/walkthrough/output/

@@ -9,8 +9,7 @@ the decimation.
 
 import numpy as np
 
-import plothero.graph_objects as go
-from plothero import DownsampleMethod
+import plothero as ph
 
 rng = np.random.default_rng(0)
 
@@ -26,14 +25,14 @@ for spike_t in spike_times:
     i = np.searchsorted(t, spike_t)
     signal[i:i + 3] = 4.0
 
-fig = go.Figure()
-fig.add_trace(go.Scatter(
+fig = ph.Figure()
+fig.add_trace(ph.Scatter(
     x=t,
     y=signal,
     mode="lines",
     name="sensor",
     line=dict(color="#e41a1c", width=1),
-    downsample_method=DownsampleMethod.MINMAX,
+    downsample_method=ph.DownsampleMethod.MINMAX,
     downsample_threshold=2_000,  # aggressive: 2,500x decimation
 ))
 fig.update_layout(

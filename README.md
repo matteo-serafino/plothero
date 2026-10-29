@@ -121,6 +121,26 @@ fig.show()               # opens in the default browser
 html = fig.to_html()     # HTML string, for notebooks / dashboards
 ```
 
+### Walkthrough
+
+[`examples/walkthrough/`](examples/walkthrough/) is a series of scripts that
+go through every feature on a real signal: the
+[UCI household power dataset](https://archive.ics.uci.edu/dataset/235/individual+household+electric+power+consumption),
+about 2 million samples per channel with timestamps. It covers building the
+Rust extension, the downsampling methods, a Rust vs pure-Python benchmark,
+subplots, bar charts, heatmaps, export, and interactive zoom.
+
+```bash
+pip install -e ".[dev,examples]"   # adds pandas and plotly
+maturin develop --release
+python examples/walkthrough/01_check_install.py
+python examples/walkthrough/02_overview.py   # and so on, up to 09
+```
+
+The dataset (about 20 MB) is downloaded on first run and cached in
+`examples/walkthrough/data/`. See the
+[walkthrough README](examples/walkthrough/README.md) for the full list.
+
 ---
 
 ## API reference

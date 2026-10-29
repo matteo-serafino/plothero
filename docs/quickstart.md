@@ -114,6 +114,20 @@ spec = fig.to_dict()                 # Plotly JSON spec as a Python dict
 plotly_fig = fig.to_plotly_figure()  # a real plotly.graph_objects.Figure (requires `pip install plotly`)
 ```
 
+## Walkthrough
+
+For a hands-on tour on a real 2-million-sample signal, run the scripts in
+[`examples/walkthrough/`](https://github.com/matteo-serafino/plothero/tree/main/examples/walkthrough).
+They cover every feature, from building the Rust extension to interactive
+zoom:
+
+```bash
+pip install -e ".[dev,examples]"
+maturin develop --release
+python examples/walkthrough/01_check_install.py
+python examples/walkthrough/02_overview.py   # and so on, up to 09
+```
+
 Next: [Figures and traces](guide/figures-and-traces.md) for the full API,
 or [Migrating from Plotly](guide/migrating-from-plotly.md) if you're porting
 existing code.

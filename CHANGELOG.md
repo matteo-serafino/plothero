@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Project logo in the README and on the docs home page, plus a header logo
   and favicon for the docs website (assets in `docs/assets/`).
 - Docs website colors now match the logo (blue `#2f5fb3`, orange `#ffaa00`).
+- `examples/walkthrough/`: a series of scripts that go through every feature
+  on a real 2-million-sample signal (UCI household power dataset), from
+  building the Rust extension to interactive zoom. New `examples` extra
+  (`pip install -e ".[examples]"`) for their dependencies.
 
 ### Changed
 

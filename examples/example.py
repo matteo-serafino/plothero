@@ -1,24 +1,23 @@
 import numpy as np
-import plotly.graph_objects as plotly_go
+import plotly.graph_objects as go
 
-import plothero.graph_objects as go
-from plothero import DownsampleMethod, rust_available
+import plothero as ph
 
-print("Rust extension loaded:", rust_available())
+print("Rust extension loaded:", ph.rust_available())
 
 # --- 5 million point signal ---
 t = np.linspace(0, 60, 5_000_000)  # seconds
 ppg = np.sin(2 * np.pi * 1.2 * t) + 0.1 * np.random.randn(len(t))
 
-fig = go.Figure()
-fig.add_trace(go.Scatter(
+fig = ph.Figure()
+fig.add_trace(ph.Scatter(
     x=t,
     y=ppg,
     mode="lines",
     name="PPG Red",
     line=dict(color="#e41a1c", width=1),
-    downsample_method=DownsampleMethod.LTTB,  # visually closer to the raw noisy signal than MINMAX
-    downsample_threshold=5_000,                 # render at most 5 000 points
+    downsample_method=ph.DownsampleMethod.LTTB,  # visually closer to the raw noisy signal than MINMAX
+    downsample_threshold=5_000,                  # render at most 5 000 points
 ))
 fig.update_layout(
     title="PPG Signal",
@@ -29,10 +28,11 @@ fig.update_layout(
 fig.show()
 
 # --- the same figure built with real Plotly, for comparison ---
-# Only the import changes, but rendering 5M raw points client-side is slow
-# to pan/zoom (or crashes the tab entirely) without plothero's downsampling.
-plotly_fig = plotly_go.Figure()
-plotly_fig.add_trace(plotly_go.Scatter(
+# The same calls on Plotly's go instead of ph, but rendering 5M raw points
+# client-side is slow to pan/zoom (or crashes the tab entirely) without
+# plothero's downsampling.
+plotly_fig = go.Figure()
+plotly_fig.add_trace(go.Scatter(
     x=t,
     y=ppg,
     mode="lines",

@@ -16,8 +16,7 @@ budget for the same bucket count.
 
 import numpy as np
 
-import plothero.graph_objects as go
-from plothero import DownsampleMethod
+import plothero as ph
 
 rng = np.random.default_rng(0)
 
@@ -27,14 +26,14 @@ t = np.linspace(0, 60, n)  # seconds
 # The same synthetic PPG (noisy heartbeat) signal as the repo-root example.
 ppg = np.sin(2 * np.pi * 1.2 * t) + 0.1 * rng.standard_normal(n)
 
-fig = go.Figure()
-fig.add_trace(go.Scatter(
+fig = ph.Figure()
+fig.add_trace(ph.Scatter(
     x=t,
     y=ppg,
     mode="lines",
     name="PPG",
     line=dict(color="#4daf4a", width=1),
-    downsample_method=DownsampleMethod.M4,
+    downsample_method=ph.DownsampleMethod.M4,
     downsample_threshold=5_000,  # 4 points/bucket -> ~1,250 buckets
 ))
 fig.update_layout(

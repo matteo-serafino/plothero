@@ -9,8 +9,7 @@ enough to see the individual bucket boundaries.
 
 import numpy as np
 
-import plothero.graph_objects as go
-from plothero import DownsampleMethod
+import plothero as ph
 
 rng = np.random.default_rng(0)
 
@@ -26,14 +25,14 @@ signal = (
     + 0.15 * rng.standard_normal(n)
 )
 
-fig = go.Figure()
-fig.add_trace(go.Scatter(
+fig = ph.Figure()
+fig.add_trace(ph.Scatter(
     x=t,
     y=signal,
     mode="lines",
     name="temperature",
     line=dict(color="#377eb8", width=1),
-    downsample_method=DownsampleMethod.LTTB,
+    downsample_method=ph.DownsampleMethod.LTTB,
     downsample_threshold=2_000,  # aggressive: 2,500x decimation
 ))
 fig.update_layout(
