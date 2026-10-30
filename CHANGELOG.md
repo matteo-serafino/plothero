@@ -58,6 +58,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   different string precision (e.g. `2026-01-01` vs `2026-01-01 00:10:00.5`).
   `Scatter.resample_range` parses each bound on its own as ISO-8601, so
   `/downsample` no longer answers 400 for these ranges.
+- The first zoom on a datetime x-axis no longer stalls while pandas is
+  imported. The range bounds Plotly.js reports are parsed with numpy, so
+  the viewer never imports pandas for them. In a fresh environment on macOS
+  that import took 6 to 11 seconds
+  ([#18](https://github.com/matteo-serafino/plothero/issues/18)).
+- Zooming far out on a datetime x-axis, until the range reaches a year
+  before 1677 or after 2262, now reloads the data in view. These bounds
+  are converted exactly instead of through `datetime64[ns]`, whose range
+  they exceed. Before, the `/downsample` request failed without a response.
+  The endpoint also answers `400` instead of dropping the connection if a
+  bound still cannot be converted.
+- `show()` no longer waits for a reverse DNS lookup of `127.0.0.1` when it
+  starts the figure server. The standard library's `HTTPServer` performs
+  this lookup, and where reverse DNS is slow it delayed `show()` by tens of
+  seconds ([#18](https://github.com/matteo-serafino/plothero/issues/18)).
+- The detached viewer now counts its "no browser connected" timeout from
+  the moment it reports its URL, not from its start. A slow startup could
+  otherwise use up the whole timeout, so the viewer exited right after
+  `show()` returned and the page failed to load
+  ([#18](https://github.com/matteo-serafino/plothero/issues/18)).
 
 ## [0.3.0] - 2026-09-19
 

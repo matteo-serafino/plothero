@@ -210,6 +210,27 @@ class TestScatter:
         with pytest.raises(ValueError):
             s.resample_range(bad, "2026-01-01 00:10:00", n=100)
 
+    @pytest.mark.parametrize("hide_pandas", [False, True], ids=["pandas", "no-pandas"])
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ("9999-01-01", 253_370_764_800.0),
+            ("1600-01-01", -11_676_096_000.0),
+            ("9999-12-31 23:59:59.123456789", 253_402_300_799.123456789),
+            ("1600-01-01 00:00:00.5", -11_676_095_999.5),
+            ("9999-01-01T05", 253_370_782_800.0),  # not Plotly's format: pandas or numpy fallback
+        ],
+    )
+    def test_datetime_bound_outside_ns_range_is_exact(self, monkeypatch, hide_pandas, raw, expected):
+        # Plotly.js reports years like these when a date axis is zoomed far
+        # out. datetime64[ns] only covers about 1677 to 2262, and converting
+        # through it wrapped such bounds around to wrong values.
+        from plothero.graph_objects import _datetime_bound_to_seconds
+
+        if hide_pandas:
+            monkeypatch.setitem(sys.modules, "pandas", None)
+        assert _datetime_bound_to_seconds(raw) == pytest.approx(expected, abs=1e-4)
+
 
 class TestBar:
     def test_requires_x_or_y(self):
@@ -744,6 +765,61 @@ class TestServeFigureLocally:
             assert exc_info.value.code == 400
         finally:
             server.shutdown()
+
+    @pytest.mark.parametrize(
+        ("x0", "x1", "first", "last"),
+        [
+            ("1600-01-01", "9999-01-01", "2026-01-01T00:00:00", "2026-01-01T23:59:59"),
+            ("2026-01-01 00:10", "9999-01-01", "2026-01-01T00:09:59", "2026-01-01T23:59:59"),
+            ("1600-01-01", "2026-01-01 00:10", "2026-01-01T00:00:00", "2026-01-01T00:10:01"),
+        ],
+    )
+    def test_downsample_endpoint_handles_bounds_outside_ns_range(self, x0, x1, first, last):
+        # A far zoom-out reports bounds outside the datetime64[ns] range. All
+        # data lies inside it, so such a bound includes everything on its side.
+        import json
+        import urllib.parse
+        import urllib.request
+
+        from plothero.graph_objects import _serve_figure_locally
+
+        ts = pd.date_range("2026-01-01", periods=86_400, freq="s")
+        fig = Figure()
+        fig.add_trace(Scatter(x=ts, y=np.arange(len(ts), dtype=np.float64), downsample_threshold=1_000))
+
+        query = urllib.parse.urlencode({"trace": 0, "x0": x0, "x1": x1, "n": 1_000})
+        url, server = _serve_figure_locally(fig)
+        try:
+            with urllib.request.urlopen(f"{url}downsample?{query}", timeout=5) as resp:
+                status = resp.status
+                data = json.loads(resp.read())
+        finally:
+            server.shutdown()
+
+        assert status == 200
+        assert data["x"][0].startswith(first)
+        assert data["x"][-1].startswith(last)
+
+    def test_downsample_endpoint_answers_400_on_overflow(self):
+        # An OverflowError used to escape the handler, so the server dropped
+        # the connection without any response.
+        import urllib.error
+        import urllib.request
+
+        from plothero.graph_objects import _make_request_handler, _start_server
+
+        class OverflowingTrace:
+            def resample_range(self, x0_raw, x1_raw, n):
+                raise OverflowError("range bound out of range")
+
+        url, server = _start_server(_make_request_handler(b"", [OverflowingTrace()]), daemon=True)
+        try:
+            with pytest.raises(urllib.error.HTTPError) as exc_info:
+                urllib.request.urlopen(f"{url}downsample?trace=0&x0=0&x1=1&n=10", timeout=5)
+            assert exc_info.value.code == 400
+        finally:
+            server.shutdown()
+            server.server_close()
 
     def test_downsample_endpoint_rejects_bad_trace_index(self):
         import urllib.error

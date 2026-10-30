@@ -15,7 +15,7 @@ The child exits on its own (see :class:`PageTracker`):
   (or stopped sending heartbeats) and nothing new connects within a short
   grace period, which also covers reloads;
 - if no page ever starts sending heartbeats within ``connect_timeout`` of
-  the last request (or of startup, if nothing connects at all).
+  the last request (or of reporting its URL, if nothing connects at all).
 
 Trace data travels as a plain ``.npz`` file (loaded with
 ``allow_pickle=False``) plus a JSON manifest, so no user objects are
@@ -80,8 +80,9 @@ class PageTracker:
             any new request. Covers a reload, whose ``pagehide`` beacon
             arrives just before the new page registers.
         connect_timeout: Until a first heartbeat arrives, exit after this
-            long without any request (counted from startup, then from the
-            latest request).
+            long without any request (counted from the latest
+            :meth:`activity`, which the viewer also calls once it has
+            reported its URL).
         clock: Monotonic time source, injectable for tests.
     """
 
@@ -308,6 +309,9 @@ def main(argv: Optional[list] = None) -> int:
     sys.stdout.write(f"{_URL_PREFIX}{url}\n")
     sys.stdout.flush()
     _detach_stdio()
+    # The connect window starts once the URL is out, so a slow startup
+    # can't use it up before the parent has even read the URL.
+    tracker.activity()
 
     try:
         while not tracker.should_exit():

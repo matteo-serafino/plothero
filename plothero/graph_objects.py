@@ -28,6 +28,8 @@ from __future__ import annotations
 import copy
 import enum
 import json
+import re
+import socketserver
 import threading
 import warnings
 import webbrowser
@@ -165,6 +167,47 @@ def to_numeric(x) -> tuple[np.ndarray, bool]:
     return np.ascontiguousarray(arr, dtype=np.float64), False
 
 
+_PLOTLY_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?)?\Z")
+
+_NS_PER_UNIT = {
+    "D": 86_400 * 10**9, "h": 3_600 * 10**9, "m": 60 * 10**9,
+    "s": 10**9, "ms": 10**6, "us": 10**3, "ns": 1,
+}
+# datetime64[ns] covers about 1677 to 2262; these are its limits in us.
+_NS_RANGE_US = (-(2**63) // 1000 + 1, (2**63 - 1) // 1000)
+
+
+def _datetime64_to_ns(dt: np.datetime64) -> Optional[int]:
+    """Nanoseconds since the epoch as an exact Python ``int`` (``None`` for NaT).
+
+    Unlike ``dt.astype("datetime64[ns]")``, which wraps around silently
+    outside the datetime64[ns] range, this is correct for any year.
+    """
+    if np.isnat(dt):
+        return None
+    unit, count = np.datetime_data(dt.dtype)
+    if unit not in _NS_PER_UNIT:  # Y, M, W: calendar units, exact in days
+        dt, unit, count = dt.astype("datetime64[D]"), "D", 1
+    return int(dt.astype(np.int64)) * count * _NS_PER_UNIT[unit]
+
+
+def _plotly_bound_to_ns(raw: str) -> int:
+    """Parse a bound in the format Plotly.js reports (see ``_PLOTLY_DATE_RE``) without pandas."""
+    # The fraction is added as an integer: numpy would parse 7 to 9
+    # fractional digits straight to datetime64[ns], which wraps far-out years.
+    whole, _, fraction = raw.partition(".")
+    return _datetime64_to_ns(np.datetime64(whole)) + int(fraction.ljust(9, "0"))
+
+
+def _numpy_bound_to_ns(raw: str) -> Optional[int]:
+    # Parse at us first: unlike ns, it covers any year. Inside the ns range,
+    # parse again at ns to keep sub-microsecond digits.
+    dt = np.datetime64(raw, "us")
+    if not np.isnat(dt) and _NS_RANGE_US[0] <= int(dt.astype(np.int64)) <= _NS_RANGE_US[1]:
+        dt = np.datetime64(raw, "ns")
+    return _datetime64_to_ns(dt)
+
+
 def _datetime_bound_to_seconds(raw: str) -> float:
     """Parse one datetime axis bound reported by Plotly.js to seconds-since-epoch.
 
@@ -174,19 +217,35 @@ def _datetime_bound_to_seconds(raw: str) -> float:
     from the first value and rejecting the second. Raises ``ValueError``
     for a bound that is not a valid ISO-8601 date.
 
-    pandas is optional: without it, numpy parses the bound instead. numpy
-    handles the zero-padded, timezone-free strings Plotly.js reports after
-    a zoom, but is stricter than pandas for other inputs (e.g. timezone
-    suffixes), so pandas stays the first choice when installed.
+    The zero-padded, timezone-free strings Plotly.js reports after a zoom
+    (``YYYY-MM-DD[ HH:MM[:SS[.fff]]]``) are parsed with numpy. Any other
+    input goes to pandas when it is installed, since numpy is stricter
+    (e.g. for timezone suffixes), and to numpy otherwise.
+
+    Years outside the datetime64[ns] range (about 1677 to 2262), which
+    Plotly.js reports when the axis is zoomed far out, are converted
+    exactly too. All data lies inside that range, so such a bound simply
+    includes everything on its side.
     """
+    if _PLOTLY_DATE_RE.match(raw):
+        # The format Plotly.js reports, on which numpy and pandas agree.
+        # Parsing it with numpy keeps the first zoom from importing pandas,
+        # which can take several seconds in a fresh environment.
+        return _plotly_bound_to_ns(raw) / 1e9
     try:
         import pandas as pd
     except ImportError:
-        dt = np.datetime64(raw, "ns")
-        ns = None if np.isnat(dt) else int(dt.astype(np.int64))
+        ns = _numpy_bound_to_ns(raw)
     else:
-        ts = pd.to_datetime(raw, format="ISO8601")
-        ns = None if pd.isna(ts) else ts.value
+        try:
+            ts = pd.to_datetime(raw, format="ISO8601")
+        except (OverflowError, pd.errors.OutOfBoundsDatetime):
+            # Older pandas only parses into the datetime64[ns] range.
+            ns = _numpy_bound_to_ns(raw)
+        else:
+            # to_datetime64() keeps the Timestamp's own unit (us for far-out
+            # years in newer pandas), where .value would raise OverflowError.
+            ns = None if pd.isna(ts) else _datetime64_to_ns(ts.to_datetime64())
     if ns is None:
         raise ValueError(f"invalid datetime range bound: {raw!r}")
     return ns / 1e9
@@ -544,7 +603,7 @@ def _make_request_handler(body: bytes, traces: list, tracker: Any = None) -> typ
                 n = max(2, min(int(params.get("n", ["2000"])[0]), 50_000))
                 result = trace.resample_range(params["x0"][0], params["x1"][0], n)
                 status = 200
-            except (KeyError, IndexError, ValueError, AttributeError):
+            except (KeyError, IndexError, ValueError, AttributeError, OverflowError):
                 result = {}
                 status = 400
             self._send(status, json.dumps(result).encode("utf-8"), "application/json")
@@ -563,9 +622,23 @@ def _make_request_handler(body: bytes, traces: list, tracker: Any = None) -> typ
     return _Handler
 
 
+class _LocalHTTPServer(ThreadingHTTPServer):
+    """``ThreadingHTTPServer`` that skips the reverse DNS lookup in ``server_bind``.
+
+    ``HTTPServer.server_bind`` calls ``socket.getfqdn`` on the bound
+    address only to fill ``server_name``, which nothing here uses. Where
+    reverse DNS is slow, that lookup alone can delay the server by tens of
+    seconds.
+    """
+
+    def server_bind(self) -> None:
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def _start_server(handler: type, daemon: bool) -> tuple[str, ThreadingHTTPServer]:
     """Bind ``handler`` to an ephemeral port on 127.0.0.1 and serve it on a new thread."""
-    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    server = _LocalHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=daemon).start()
     host, port = server.server_address[:2]
     return f"http://{host}:{port}/", server

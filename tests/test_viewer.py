@@ -1,9 +1,12 @@
 import json
 import os
+import queue
 import signal
+import socket
 import subprocess
 import sys
 import textwrap
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -13,11 +16,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from plothero import DownsampleMethod, _viewer
+from plothero import DownsampleMethod, _viewer, graph_objects
 from plothero.graph_objects import Figure, Scatter
 from plothero.subplots import make_subplots
 
 N = 200_000
+PACKAGE_ROOT = str(Path(_viewer.__file__).resolve().parent.parent)
 
 
 def _datetime_x(n=N):
@@ -268,6 +272,87 @@ class TestViewerLifecycle:
         assert handle.process.wait(timeout=10) == 0
 
 
+class _LineQueue:
+    """Stands in for ``sys.stdout``; each write lands in ``lines``."""
+
+    def __init__(self):
+        self.lines = queue.Queue()
+
+    def write(self, text):
+        self.lines.put(text)
+
+    def flush(self):
+        pass
+
+
+class TestColdStart:
+    """Regressions for slow first answers from a freshly started viewer (#18)."""
+
+    def test_server_skips_reverse_dns_lookup(self, monkeypatch):
+        # http.server's server_bind() calls socket.getfqdn() on the bound
+        # address, which can block for tens of seconds where reverse DNS is
+        # slow. The viewer never uses the result.
+        def fail(*args):
+            raise AssertionError("reverse DNS lookup during server start")
+        monkeypatch.setattr(socket, "getfqdn", fail)
+
+        url, server = graph_objects._start_server(graph_objects._make_request_handler(b"ok", []), daemon=True)
+        try:
+            assert _get(url) == (200, b"ok")
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_connect_timeout_counts_from_url_report(self, monkeypatch, tmp_path):
+        # A startup slower than connect_timeout must not make the viewer
+        # exit (and reset the first request) right after it reports its URL.
+        payload = tmp_path / "payload"
+        payload.mkdir()
+        settings = {"idle_timeout": 60.0, "close_grace": 0.2, "connect_timeout": 1.0}
+        _viewer._write_payload(_numeric_figure(), payload, 1.0, settings)
+
+        real_start = graph_objects._start_server
+
+        def slow_start(*args, **kwargs):
+            time.sleep(1.5)
+            return real_start(*args, **kwargs)
+        monkeypatch.setattr(graph_objects, "_start_server", slow_start)
+        monkeypatch.setattr(_viewer, "_detach_stdio", lambda: None)
+        stdout = _LineQueue()
+        monkeypatch.setattr(sys, "stdout", stdout)
+
+        viewer = threading.Thread(target=_viewer.main, args=([str(payload)],), daemon=True)
+        viewer.start()
+        url = stdout.lines.get(timeout=30).strip()[len(_viewer._URL_PREFIX):]
+        reported = time.monotonic()
+        try:
+            assert _get(url)[0] == 200
+        finally:
+            viewer.join(timeout=15)
+        assert not viewer.is_alive()
+        assert time.monotonic() - reported >= 1.0
+
+    def test_datetime_zoom_does_not_import_pandas(self):
+        # Importing pandas for the first time in a fresh environment can
+        # take several seconds, which would stall the viewer's first zoom.
+        code = textwrap.dedent("""
+            import sys
+            import numpy as np
+            from plothero.graph_objects import Scatter
+
+            x = np.datetime64("2024-01-01", "ms") + np.arange(10_000) * np.timedelta64(10, "ms")
+            trace = Scatter(x=x, y=np.arange(10_000.0), downsample_threshold=1_000)
+            for x0, x1 in [("2024-01-01", "2024-01-01 00:00:30"), ("2024-01-01 00:00:05.25", "2024-01-01T00:01")]:
+                trace.resample_range(x0, x1, 500)
+            assert "pandas" not in sys.modules, "resample_range imported pandas"
+        """)
+        result = subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True, timeout=60,
+            env={**os.environ, "PYTHONPATH": PACKAGE_ROOT},
+        )
+        assert result.returncode == 0, result.stderr
+
+
 SCRIPT = textwrap.dedent("""
     import time
     import webbrowser
@@ -309,7 +394,7 @@ class TestScriptExits:
         started = time.monotonic()
         result = subprocess.run(
             [sys.executable, str(script)], capture_output=True, text=True, timeout=60,
-            env={**os.environ, "PYTHONPATH": str(Path(_viewer.__file__).resolve().parent.parent)},
+            env={**os.environ, "PYTHONPATH": PACKAGE_ROOT},
         )
         elapsed = time.monotonic() - started
         assert result.returncode == 0, result.stderr
