@@ -3,9 +3,10 @@
 ## Requirements
 
 - Python ≥ 3.9
-- [Rust toolchain](https://rustup.rs) (`rustc` + `cargo`) — only needed for
-  local development or building from source; not required when installing
-  prebuilt wheels via `pip install plothero`
+- [Rust toolchain](https://rustup.rs) (`rustc` + `cargo`): only needed for
+  local development or building from source. It is not required when
+  `pip install plothero` finds a prebuilt wheel for your platform (see
+  [From PyPI](#from-pypi)).
 
 Without the compiled Rust extension, plothero still works via a pure-Python
 fallback with identical output. LTTB is about 60× slower without Rust;
@@ -51,7 +52,22 @@ pip install plothero
 ```
 
 Prebuilt wheels ship the compiled Rust extension, so no Rust toolchain is
-needed on the machine installing the package.
+needed on the machine installing the package. Each wheel targets the stable
+Python ABI (`abi3`), so one wheel per platform covers Python 3.9 and newer.
+
+| Platform | Architectures |
+|---|---|
+| Linux (manylinux) | x86_64, aarch64 |
+| macOS | x86_64 (Intel), arm64 (Apple Silicon) |
+| Windows | x64 |
+
+### Platforms without a prebuilt wheel
+
+On any other platform (for example musl-based Linux such as Alpine, or
+Windows on ARM), pip downloads the source distribution and compiles the
+extension during installation. This requires the Rust toolchain (see
+[Installing Rust and Cargo](#installing-rust-and-cargo)) and takes longer
+than installing a wheel.
 
 ## Local development
 

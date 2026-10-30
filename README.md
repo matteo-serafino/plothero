@@ -68,7 +68,23 @@ pip install plothero
 ```
 
 Prebuilt wheels ship the compiled Rust extension, so no Rust toolchain is
-needed on the machine installing the package.
+needed on the machine installing the package. Each wheel targets the stable
+Python ABI (`abi3`), so one wheel per platform covers Python 3.9 and newer:
+
+| Platform | Architectures |
+|---|---|
+| Linux (manylinux) | x86_64, aarch64 |
+| macOS | x86_64 (Intel), arm64 (Apple Silicon) |
+| Windows | x64 |
+
+On any other platform (for example musl-based Linux such as Alpine, or
+Windows on ARM), pip falls back to the source distribution and compiles the
+extension, which requires a [Rust toolchain](https://rustup.rs). Confirm the
+compiled extension is active with:
+
+```bash
+python -c "import plothero as ph; print(ph.rust_available())"  # True
+```
 
 ### Local development
 
@@ -372,6 +388,14 @@ The test suite (`tests/`) covers both layers:
   expansion, datetime handling, HTML/JSON output.
 - `tests/test_subplots.py` — `make_subplots` grid/domain math and its
   integration with `Figure.add_trace`/`update_xaxes`/`update_yaxes`.
+
+### 6. Releasing
+
+Publishing a GitHub release whose tag is `v` plus the version in
+`Cargo.toml` builds and tests the wheels, publishes them to PyPI, and
+attaches them to the release. See
+[Releasing](https://plothero.matteoserafino.com/development/#7-releasing) in the docs for
+the full steps and the one-time PyPI setup.
 
 ---
 

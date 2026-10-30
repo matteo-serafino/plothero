@@ -78,3 +78,67 @@ pip install -e ".[docs]"
 mkdocs serve   # live-reloading preview at http://127.0.0.1:8000
 mkdocs build   # static site in site/
 ```
+
+## 7. Releasing
+
+Releases start from the GitHub UI. Publishing a GitHub release runs the
+[`release.yml`](https://github.com/matteo-serafino/plothero/blob/main/.github/workflows/release.yml)
+workflow, which builds the wheels and the sdist, tests every wheel,
+publishes to PyPI, and updates the release.
+
+**What the workflow does:**
+
+- **Builds** one `abi3` wheel per platform (Linux x86_64 and aarch64,
+  macOS x86_64 and arm64, Windows x64), covering Python 3.9 and newer,
+  plus the sdist.
+- **Tests** each wheel on a native runner: it installs the wheel into a
+  clean environment, checks `plothero.rust_available()`, and runs the test
+  suite with Python 3.9 and the newest stable Python.
+- **Publishes** to PyPI with an API token, then attaches the wheels
+  and the sdist to the GitHub release and replaces its notes with the
+  matching `CHANGELOG.md` section.
+
+The workflow runs only when a release is published. Drafts, tag pushes,
+pull requests, and pushes to `main` do not trigger it. Nothing is
+uploaded to PyPI unless every build and test job passes.
+
+**To cut a release:**
+
+1. Set the new version in `Cargo.toml` (the package version is read from
+   there).
+2. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`
+   and add a fresh, empty `## [Unreleased]` section above it. The section
+   body becomes the GitHub release notes.
+3. Land these changes on `main`.
+4. On GitHub, open **Releases > Draft a new release**, create the tag
+   `vX.Y.Z` on `main`, set the title, and click **Publish release**. The
+   notes you type are replaced by the `CHANGELOG.md` section once the
+   workflow succeeds.
+
+The workflow fails before building anything if the release tag differs
+from `v` plus the version in `Cargo.toml`, or if `CHANGELOG.md` has no
+`## [X.Y.Z]` section. Because the release is already public at that
+point, a failed run leaves it without files and with nothing on PyPI.
+Delete the release and its tag, fix the problem, and publish the release
+again.
+
+### One-time PyPI setup
+
+The workflow uploads to PyPI with an API token stored in the repository
+secret `PYPI_API_TOKEN`. Before the first release:
+
+1. On PyPI, open **Account settings > API tokens** and click
+   **Add API token**. The `plothero` project does not exist on PyPI until
+   the first upload, so the first token needs the **Entire account**
+   scope.
+2. On GitHub, open **Settings > Secrets and variables > Actions**, click
+   **New repository secret**, name it `PYPI_API_TOKEN`, and paste the
+   token (including the `pypi-` prefix).
+3. Optionally, create an environment named `pypi` under
+   **Settings > Environments** and add required reviewers, so each upload
+   waits for a manual approval. The publish job runs in that environment
+   either way; GitHub creates it on first use if it does not exist.
+
+After the first release, replace the token with one scoped to the
+`plothero` project only, update the secret, and delete the account-wide
+token.

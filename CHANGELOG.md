@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Release workflow (`.github/workflows/release.yml`): publishing a GitHub
+  release builds wheels for Linux (x86_64, aarch64), macOS (x86_64,
+  arm64), and Windows (x64) plus the sdist, tests every wheel with Python
+  3.9 and the newest stable Python, publishes to PyPI with an API token
+  stored in the `PYPI_API_TOKEN` repository secret, and attaches the files
+  to the release with the matching `CHANGELOG.md` section as notes.
 - `Figure.show(detached=False)` keyword-only opt-out that serves the figure
   from a thread inside the calling process, as `show()` did before.
 - `examples/walkthrough/10_detached_show.py`: plots the household power
@@ -23,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The compiled extension is built against the stable Python ABI
+  (`abi3-py39`), so a single wheel per platform supports Python 3.9 and
+  every newer version, including releases that come out after the wheel
+  was built.
 - `Figure.show()` now serves the figure from a separate background viewer
   process (`plothero._viewer`) and returns immediately, so a script that
   processes data and then plots it exits normally while the figure stays
