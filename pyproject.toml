@@ -9,6 +9,21 @@ description = "Plotly-compatible plotting for heavy signals, backed by a Rust do
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "Apache-2.0" }
+authors = [{ name = "Matteo Serafino" }]
+keywords = ["plotly", "plotting", "visualization", "downsampling", "lttb", "time-series", "signal"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
 dependencies = [
     "numpy>=1.24.0",
 ]
@@ -31,6 +46,10 @@ docs = [
     "mkdocs-material>=9.5",
     "mkdocstrings[python]>=0.25",
 ]
+
+[project.urls]
+Homepage = "https://plothero.matteoserafino.com"
+Documentation = "https://plothero.matteoserafino.com"
 
 [tool.maturin]
 # Python sources live in plothero/, the compiled extension is importable

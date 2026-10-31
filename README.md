@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/logo.png" alt="plothero" width="480">
+  <img src="https://plothero.matteoserafino.com/assets/logo.png" alt="plothero" width="480">
 </p>
 
 Plotly-compatible plotting for heavy signals — Rust core, Python API.
@@ -142,7 +142,7 @@ html = fig.to_html()     # HTML string, for notebooks / dashboards
 
 ### Walkthrough
 
-[`examples/walkthrough/`](examples/walkthrough/) is a series of scripts that
+`examples/walkthrough/` in the repository is a series of scripts that
 go through every feature on a real signal: the
 [UCI household power dataset](https://archive.ics.uci.edu/dataset/235/individual+household+electric+power+consumption),
 about 2 million samples per channel with timestamps. It covers building the
@@ -157,8 +157,8 @@ python examples/walkthrough/02_overview.py   # and so on, up to 10
 ```
 
 The dataset (about 20 MB) is downloaded on first run and cached in
-`examples/walkthrough/data/`. See the
-[walkthrough README](examples/walkthrough/README.md) for the full list.
+`examples/walkthrough/data/`. See `examples/walkthrough/README.md` for the
+full list.
 
 ---
 
@@ -191,7 +191,7 @@ normally while the figure stays open, like a MATLAB figure. Zooming into a
 decimated trace keeps re-fetching full-resolution data from that viewer
 process on every pan/zoom. The viewer exits on its own shortly after you
 close the last browser tab showing the figure. See
-[Downsampling → dynamic re-downsampling on zoom](docs/guide/downsampling.md#dynamic-re-downsampling-on-zoom-figureshow-only).
+[Downsampling → dynamic re-downsampling on zoom](https://plothero.matteoserafino.com/guide/downsampling/#dynamic-re-downsampling-on-zoom-figureshow-only).
 
 ```python
 import numpy as np

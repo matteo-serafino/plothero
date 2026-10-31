@@ -7,8 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0-beta.1] - 2026-10-31
+
 ### Added
 
+- `Bar` and `Heatmap` trace types in `plothero.graph_objects`, with
+  `Figure.add_bar`/`Figure.add_heatmap` shortcuts. Both support
+  magic-underscore kwargs, passthrough of unmodeled keywords, and
+  `row=`/`col=` placement in `make_subplots` figures. They are never
+  downsampled. `add_trace` and dict-based construction dispatch on `"type"`.
+- Project logo in the README and on the docs home page, plus a header logo
+  and favicon for the docs website (assets in `docs/assets/`).
+- Docs website colors now match the logo (blue `#2f5fb3`, orange `#ffaa00`).
+- `examples/walkthrough/`: a series of scripts that go through every feature
+  on a real 2-million-sample signal (UCI household power dataset), from
+  building the Rust extension to interactive zoom. New `examples` extra
+  (`pip install -e ".[examples]"`) for their dependencies.
 - Release workflow (`.github/workflows/release.yml`): publishing a GitHub
   release builds wheels for Linux (x86_64, aarch64), macOS (x86_64,
   arm64), and Windows (x64) plus the sdist, tests every wheel with Python
@@ -29,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Docs website moved to https://plothero.matteoserafino.com.
 - The compiled extension is built against the stable Python ABI
   (`abi3-py39`), so a single wheel per platform supports Python 3.9 and
   every newer version, including releases that come out after the wheel
@@ -60,6 +75,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   ...). The migration guide still documents the
   `import plothero.graph_objects as go` drop-in swap for existing Plotly code
   ([#11](https://github.com/matteo-serafino/plothero/issues/11)).
+- Package metadata for PyPI: author, keywords, classifiers (including
+  `Development Status :: 4 - Beta`), and a link to the documentation
+  website. The README logo and its documentation link use absolute URLs,
+  so they render on PyPI.
 
 ### Fixed
 
@@ -88,27 +107,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   otherwise use up the whole timeout, so the viewer exited right after
   `show()` returned and the page failed to load
   ([#18](https://github.com/matteo-serafino/plothero/issues/18)).
-
-## [0.3.0] - 2026-09-19
-
-### Added
-
-- `Bar` and `Heatmap` trace types in `plothero.graph_objects`, with
-  `Figure.add_bar`/`Figure.add_heatmap` shortcuts. Both support
-  magic-underscore kwargs, passthrough of unmodeled keywords, and
-  `row=`/`col=` placement in `make_subplots` figures. They are never
-  downsampled. `add_trace` and dict-based construction dispatch on `"type"`.
-- Project logo in the README and on the docs home page, plus a header logo
-  and favicon for the docs website (assets in `docs/assets/`).
-- Docs website colors now match the logo (blue `#2f5fb3`, orange `#ffaa00`).
-- `examples/walkthrough/`: a series of scripts that go through every feature
-  on a real 2-million-sample signal (UCI household power dataset), from
-  building the Rust extension to interactive zoom. New `examples` extra
-  (`pip install -e ".[examples]"`) for their dependencies.
-
-### Changed
-
-- Docs website moved to https://plothero.matteoserafino.com.
 
 ## [0.2.0] - 2026-08-16
 
@@ -211,5 +209,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Documentation site built with MkDocs, Material, and mkdocstrings, deployed
   to Cloudflare Pages.
 
+[0.3.0-beta.1]: https://github.com/matteo-serafino/plothero/releases/tag/v0.3.0-beta.1
 [0.2.0]: https://github.com/matteo-serafino/plothero/releases/tag/v0.2.0
 [0.1.0]: https://github.com/matteo-serafino/plothero/releases/tag/v0.1.0
