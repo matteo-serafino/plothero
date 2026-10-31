@@ -62,6 +62,8 @@ Two layers, one contract: every downsampling algorithm exists twice, once in `sr
 - Commit messages follow **Conventional Commits**.
 - Signed commits: yes.
 - Co-Authored-By trailer: no.
+- PR descriptions: always use the template in `.github/PULL_REQUEST_TEMPLATE.md` (`### Aim`, `### Changes`, `### Description`).
+- PR descriptions: no "🤖 Generated with [Claude Code]" footer and no Claude session link.
 - **Integration:** direct-to-main, **fast-forward only**. No merge commits on `main`.
 
 ## Documentation contract
