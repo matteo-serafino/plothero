@@ -60,6 +60,7 @@ Two layers, one contract: every downsampling algorithm exists twice, once in `sr
 
 ## Git contract
 - Commit messages follow **Conventional Commits**.
+- Branch names follow **[Conventional Branch](https://conventional-branch.github.io/)**: `<type>/<description>`, with type `feat/`, `fix/`, `hotfix/`, `release/`, or `chore/`. Prefer `feat/` and `fix/` over their long forms `feature/` and `bugfix/`, to match the Conventional Commits types. Use lowercase letters, digits, and single hyphens; dots only in release versions (e.g. `release/v1.2.0`). Include the issue number when there is one (e.g. `feat/issue-23-pan-cache`).
 - Signed commits: yes.
 - Co-Authored-By trailer: no.
 - PR descriptions: always use the template in `.github/PULL_REQUEST_TEMPLATE.md` (`### Aim`, `### Changes`, `### Description`).
