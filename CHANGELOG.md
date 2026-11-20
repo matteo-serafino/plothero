@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Near a window's edge, the next window is prefetched in the background.
 - `tests/test_resample_js.py`: runs the zoom/pan page script in Node with a
   fake Plotly.js. Skipped when `node` is not installed.
+- Coverage reporting for the Python package: `pytest-cov` in the `dev`
+  extra and `[tool.coverage]` settings in `pyproject.toml`. Run
+  `pytest --cov` for total and per-module line coverage with missing
+  lines; the detached viewer subprocess is measured too. See
+  `docs/development.md`.
 
 ### Changed
 

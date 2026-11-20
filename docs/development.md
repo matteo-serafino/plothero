@@ -20,7 +20,7 @@ rustc --version   # sanity check
 ## 3. Install dev dependencies and build the extension
 
 ```bash
-pip install -e ".[dev]"     # maturin, pytest, pandas, plotly
+pip install -e ".[dev]"     # maturin, pytest, pytest-cov, pandas, plotly
 maturin develop              # debug build, fast to compile, slower at runtime
 # or: maturin develop --release   # optimized build, use this for benchmarking
 ```
@@ -66,6 +66,31 @@ The test suite (`tests/`) covers both layers:
 - `tests/test_resample_js.py`: the zoom/pan page script (padded fetches,
   the pan cache, stale responses), run in Node with a fake Plotly.js
   (`tests/resample_harness.js`). Skipped when `node` is not installed.
+
+### Coverage
+
+```bash
+pytest --cov --cov-report=term-missing
+```
+
+This prints line coverage for the total and for each module under
+`plothero/`, with the missing line numbers. The settings live in
+`[tool.coverage.*]` in `pyproject.toml`. Coverage is opt-in: `--cov` is not
+in `addopts`, so a plain `pytest` works without `pytest-cov` installed
+(the release workflow relies on this).
+
+`plothero/_viewer.py` runs in a child process (`python -m plothero._viewer`).
+Coverage measures it too, through coverage's subprocess support
+(`patch = ["subprocess"]`, which needs `coverage` 7.10 or newer, and
+`parallel = true`). `pytest-cov` combines the per-process data files at
+the end of the run.
+
+The Rust extension changes what is measured: `_lttb_py`, `_minmax_py` and
+`_m4_py` in `downsample.py` run only without it. To measure the pure-Python
+fallback, remove the compiled extension (`plothero/_core*.so`, or
+`_core*.pyd` on Windows) and run the same command. Check with
+`python -c "import plothero as p; print(p.rust_available())"`, then run
+`maturin develop` to restore it. Coverage of `src/lib.rs` is out of scope.
 
 ## 6. Work on the docs
 

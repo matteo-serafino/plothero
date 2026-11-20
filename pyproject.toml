@@ -34,6 +34,8 @@ plotly = ["plotly>=5.0.0"]
 dev = [
     "maturin>=1.4",
     "pytest>=8.0.0",
+    "pytest-cov>=6.0.0",
+    "coverage>=7.10",
     "pandas>=2.0.0",
     "plotly>=5.0.0",
 ]
@@ -60,3 +62,14 @@ features = ["pyo3/extension-module"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["plothero"]
+branch = false
+parallel = true
+# Also measure plothero/_viewer.py, which runs in a child process.
+patch = ["subprocess"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
