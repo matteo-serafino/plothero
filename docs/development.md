@@ -63,6 +63,9 @@ The test suite (`tests/`) covers both layers:
 - `tests/test_graph_objects.py` — the Plotly-compatible API surface:
   `Scatter`/`Layout`/`Figure` construction, magic-underscore expansion,
   datetime handling, HTML/JSON output.
+- `tests/test_resample_js.py`: the zoom/pan page script (padded fetches,
+  the pan cache, stale responses), run in Node with a fake Plotly.js
+  (`tests/resample_harness.js`). Skipped when `node` is not installed.
 
 ## 6. Work on the docs
 

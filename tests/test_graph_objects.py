@@ -6,7 +6,19 @@ import pandas as pd
 import pytest
 
 from plothero import DownsampleMethod
-from plothero.graph_objects import DYNAMIC_RESAMPLE_POINTS, Bar, Figure, Heatmap, Layout, Scatter, expand_underscore
+from plothero.graph_objects import (
+    DYNAMIC_RESAMPLE_CACHE_SIZE,
+    DYNAMIC_RESAMPLE_PAD,
+    DYNAMIC_RESAMPLE_POINTS,
+    DYNAMIC_RESAMPLE_ZOOM_TOLERANCE,
+    MAX_RESAMPLE_POINTS,
+    Bar,
+    Figure,
+    Heatmap,
+    Layout,
+    Scatter,
+    expand_underscore,
+)
 
 
 class TestScatter:
@@ -581,14 +593,36 @@ class TestFigure:
         fig = Figure()
         fig.add_scatter(x=np.arange(20_000), y=np.sin(np.arange(20_000)), downsample_threshold=1_000)
         html = fig.to_html(_dynamic_resample=True)
-        assert f"var n = {DYNAMIC_RESAMPLE_POINTS};" in html
+        assert f"var phPoints = {DYNAMIC_RESAMPLE_POINTS}," in html
 
     def test_to_html_dynamic_resample_js_has_original_cache_and_reset_detection(self):
         fig = Figure()
         fig.add_scatter(x=np.arange(20_000), y=np.sin(np.arange(20_000)), downsample_threshold=1_000)
         html = fig.to_html(_dynamic_resample=True)
-        assert "phOriginal" in html
+        assert "original: {x: trace.x.slice(), y: trace.y.slice()}" in html
         assert ".autorange" in html
+
+    def test_to_html_dynamic_resample_js_embeds_pan_cache_settings(self):
+        fig = Figure()
+        fig.add_scatter(x=np.arange(20_000), y=np.sin(np.arange(20_000)), downsample_threshold=1_000)
+        html = fig.to_html(_dynamic_resample=True)
+        assert f"phPad = {float(DYNAMIC_RESAMPLE_PAD)!r}," in html
+        assert f"phCacheSize = {DYNAMIC_RESAMPLE_CACHE_SIZE}," in html
+        assert f"phZoomTol = {float(DYNAMIC_RESAMPLE_ZOOM_TOLERANCE)!r};" in html
+        for placeholder in ("__DIV_ID__", "__POINTS__", "__PAD__", "__CACHE_SIZE__", "__ZOOM_TOLERANCE__"):
+            assert placeholder not in html
+
+    def test_to_html_dynamic_resample_flags_datetime_traces(self):
+        fig = Figure()
+        ts = pd.date_range("2026-01-01", periods=20_000, freq="s")
+        fig.add_scatter(x=ts, y=np.arange(20_000.0), downsample_threshold=1_000)
+        fig.add_scatter(x=np.arange(20_000), y=np.arange(20_000.0), downsample_threshold=1_000)
+        html = fig.to_html(_dynamic_resample=True)
+        assert html.count('"_phDatetime": true') == 1
+        assert "_phDatetime" not in fig.to_dict()["data"][0]
+
+    def test_padded_window_fits_the_endpoint_point_cap(self):
+        assert DYNAMIC_RESAMPLE_POINTS * (1 + 2 * DYNAMIC_RESAMPLE_PAD) <= MAX_RESAMPLE_POINTS
 
 
 class TestShow:
@@ -710,7 +744,7 @@ class TestServeFigureLocally:
                 html = resp.read().decode()
             assert "_phDownsample" in html
             assert "plotly_relayout" in html
-            assert "phOriginal" in html
+            assert "phRefresh" in html
             assert "autorange" in html
 
             with urllib.request.urlopen(f"{url}downsample?trace=0&x0=100000&x1=100100&n=200", timeout=5) as resp:
@@ -836,6 +870,24 @@ class TestServeFigureLocally:
             assert exc_info.value.code == 400
         finally:
             server.shutdown()
+
+    @pytest.mark.parametrize(("requested", "expected"), [(60_000, 60_000), (10**7, MAX_RESAMPLE_POINTS)])
+    def test_downsample_endpoint_serves_padded_window_up_to_the_cap(self, requested, expected):
+        # A padded pan window asks for DYNAMIC_RESAMPLE_POINTS * (1 + 2 * PAD)
+        # points, above the old 50 000 cap; larger requests are clamped.
+        import urllib.request
+
+        from plothero.graph_objects import _make_request_handler, _start_server
+
+        trace = Scatter(x=np.arange(500_000.0), y=np.random.default_rng(0).normal(size=500_000),
+                        downsample_method=DownsampleMethod.LTTB)
+        url, server = _start_server(_make_request_handler(b"", [trace]), daemon=True)
+        try:
+            with urllib.request.urlopen(f"{url}downsample?trace=0&x0=0&x1=499999&n={requested}", timeout=10) as resp:
+                data = json.loads(resp.read())
+        finally:
+            server.shutdown()
+        assert len(data["x"]) == expected
 
     def test_server_thread_is_not_a_daemon(self):
         # A daemon thread here would let the process exit (and silently

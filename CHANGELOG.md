@@ -18,6 +18,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   vulnerability privately through GitHub Security Advisories.
 - Dependabot configuration (`.github/dependabot.yml`) that keeps the
   GitHub Actions in the workflows up to date.
+- Pan cache for `Figure.show()` (#23). Each zoomed-in `/downsample` fetch
+  now covers one visible span on each side of the view
+  (`DYNAMIC_RESAMPLE_PAD`), so panning shows real data at once instead of
+  an empty plot while the next fetch runs. The page keeps the last 8
+  fetched windows per trace (`DYNAMIC_RESAMPLE_CACHE_SIZE`) and reuses one
+  that covers the view at a similar zoom level
+  (`DYNAMIC_RESAMPLE_ZOOM_TOLERANCE`), so panning back needs no request.
+  Near a window's edge, the next window is prefetched in the background.
+- `tests/test_resample_js.py`: runs the zoom/pan page script in Node with a
+  fake Plotly.js. Skipped when `node` is not installed.
 
 ### Changed
 
@@ -25,6 +35,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   instead of the `PYPI_API_TOKEN` secret. A trusted publisher for
   `release.yml` and the `pypi` environment must be registered on PyPI
   before the next release.
+- The `/downsample` endpoint now accepts up to 100 000 points per request
+  (`MAX_RESAMPLE_POINTS`, was 50 000), to fit a padded window.
+- A relayout that leaves the x-axis unchanged (e.g. a y-only zoom) no
+  longer re-fetches, and a response that arrives after the view moved on
+  is cached instead of overwriting the current view.
 
 ## [0.3.0-beta.1] - 2026-10-31
 

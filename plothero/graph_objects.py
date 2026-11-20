@@ -61,6 +61,26 @@ DEFAULT_HTML_HEIGHT = "600px"
 # when it has fewer than this many points, so tight zooms show real data.
 DYNAMIC_RESAMPLE_POINTS = 20_000
 
+# Extra x-range fetched on each side of the visible one, in multiples of
+# the visible span. A zoomed-in fetch asks for [x0 - pad*span, x1 +
+# pad*span] at the same density, so panning by up to one screen shows
+# real data at once instead of an empty plot while the next fetch runs.
+DYNAMIC_RESAMPLE_PAD = 1.0
+
+# Fetched windows the page keeps per trace (least recently used is
+# evicted first), so panning back to a range seen before needs no fetch.
+# Each window holds about DYNAMIC_RESAMPLE_POINTS * (1 + 2 * PAD) points.
+DYNAMIC_RESAMPLE_CACHE_SIZE = 8
+
+# A cached window is reused only if it was fetched for a visible span
+# within this factor of the current one, so zooming in or out far enough
+# still fetches data at the right density.
+DYNAMIC_RESAMPLE_ZOOM_TOLERANCE = 1.5
+
+# Upper bound on the ``n`` the /downsample endpoint accepts. Must stay
+# above DYNAMIC_RESAMPLE_POINTS * (1 + 2 * DYNAMIC_RESAMPLE_PAD).
+MAX_RESAMPLE_POINTS = 100_000
+
 # Keys under which Plotly's "magic underscore" notation nests remaining
 # segments, e.g. xaxis_title -> {"xaxis": {"title": ...}}.
 NESTED_PREFIXES = (
@@ -600,7 +620,7 @@ def _make_request_handler(body: bytes, traces: list, tracker: Any = None) -> typ
             params = parse_qs(parsed.query)
             try:
                 trace = traces[int(params["trace"][0])]
-                n = max(2, min(int(params.get("n", ["2000"])[0]), 50_000))
+                n = max(2, min(int(params.get("n", ["2000"])[0]), MAX_RESAMPLE_POINTS))
                 result = trace.resample_range(params["x0"][0], params["x1"][0], n)
                 status = 200
             except (KeyError, IndexError, ValueError, AttributeError, OverflowError):
@@ -670,6 +690,149 @@ def _serve_figure_locally(figure: "Figure") -> tuple[str, ThreadingHTTPServer]:
     html = figure.to_html(full_html=True, include_plotlyjs="cdn", _dynamic_resample=True)
     handler = _make_request_handler(html.encode("utf-8"), list(figure.traces))
     return _start_server(handler, daemon=False)
+
+
+# Page script behind Figure._dynamic_resample_js (see its docstring). Runs
+# inside the IIFE that calls Plotly.newPlot, where ``spec`` is in scope.
+# The __NAME__ placeholders are filled in by _dynamic_resample_js.
+#
+# Positions on the x-axis are compared as numbers: data units on a numeric
+# axis, milliseconds since the epoch (UTC, like Plotly.js) on a date axis.
+# A window is {lo, hi, span, x, y}: the x-range it covers, the visible span
+# it was fetched for, and its data (null while the fetch is in flight).
+_DYNAMIC_RESAMPLE_JS = r"""var gd = document.getElementById('__DIV_ID__');
+console.info('[plothero] dynamic resample armed for div', '__DIV_ID__');
+var phPoints = __POINTS__, phPad = __PAD__, phCacheSize = __CACHE_SIZE__, phZoomTol = __ZOOM_TOLERANCE__;
+var phState = {};
+var phTimer = null;
+function phToNum(v, isDate) {
+  if (typeof v === 'number') return v;
+  if (!isDate) return parseFloat(v);
+  var m = /^(-?\d+)-(\d+)-(\d+)(?:[ T](\d+):(\d+)(?::(\d+)(\.\d+)?)?)?/.exec(String(v));
+  if (!m) return NaN;
+  var d = new Date(0);
+  d.setUTCFullYear(+m[1], +m[2] - 1, +m[3]);
+  d.setUTCHours(+(m[4] || 0), +(m[5] || 0), +(m[6] || 0), 0);
+  return d.getTime() + (m[7] ? parseFloat(m[7]) * 1000 : 0);
+}
+function phFormat(v, isDate) {
+  return isDate ? new Date(v).toISOString().replace('Z', '') : String(v);
+}
+spec.data.forEach(function(trace, i) {
+  if (!trace._phDownsample) return;
+  var isDate = !!trace._phDatetime;
+  var first = phToNum(trace.x[0], isDate), last = phToNum(trace.x[trace.x.length - 1], isDate);
+  var lo = Math.min(first, last), hi = Math.max(first, last);
+  phState[i] = {
+    axisKey: 'xaxis' + (trace.xaxis || 'x').slice(1),
+    isDate: isDate,
+    lo: isFinite(lo) ? lo : -Infinity,
+    hi: isFinite(hi) ? hi : Infinity,
+    original: {x: trace.x.slice(), y: trace.y.slice()},
+    shown: null,
+    cache: [],
+    pending: []
+  };
+  phState[i].shown = phState[i].original;
+});
+function phView(st) {
+  var axis = gd.layout[st.axisKey];
+  if (!axis || !axis.range) return null;
+  var a = phToNum(axis.range[0], st.isDate), b = phToNum(axis.range[1], st.isDate);
+  if (!isFinite(a) || !isFinite(b) || a === b) return null;
+  return {a: Math.min(a, b), b: Math.max(a, b), s: Math.abs(b - a)};
+}
+function phCovers(w, v, st) {
+  if (!(w.span / v.s <= phZoomTol && v.s / w.span <= phZoomTol)) return false;
+  var eps = v.s * 1e-9;
+  return w.lo <= Math.max(v.a, st.lo) + eps && w.hi >= Math.min(v.b, st.hi) - eps;
+}
+function phMargin(w, v, st) {
+  var left = w.lo <= st.lo ? Infinity : v.a - w.lo;
+  var right = w.hi >= st.hi ? Infinity : w.hi - v.b;
+  return Math.min(left, right);
+}
+function phShow(i, st, w) {
+  var k = st.cache.indexOf(w);
+  if (k >= 0) { st.cache.splice(k, 1); st.cache.push(w); }
+  if (st.shown === w) return;
+  st.shown = w;
+  console.debug('[plothero] showing', w.x.length, 'points for trace', i);
+  Plotly.restyle(gd, {x: [w.x], y: [w.y]}, [i]);
+}
+function phRemember(st, w) {
+  st.cache.push(w);
+  for (var k = 0; st.cache.length > phCacheSize && k < st.cache.length;) {
+    if (st.cache[k] === st.shown) { k++; } else { st.cache.splice(k, 1); }
+  }
+}
+function phFetch(i, st, v) {
+  var lo = Math.max(v.a - phPad * v.s, st.lo), hi = Math.min(v.b + phPad * v.s, st.hi);
+  if (!(hi > lo)) return;
+  var w = {lo: lo, hi: hi, span: v.s, x: null, y: null};
+  var n = Math.max(2, Math.round(phPoints * (hi - lo) / v.s));
+  var url = '/downsample?trace=' + i
+    + '&x0=' + encodeURIComponent(phFormat(lo, st.isDate))
+    + '&x1=' + encodeURIComponent(phFormat(hi, st.isDate))
+    + '&n=' + n;
+  st.pending.push(w);
+  console.debug('[plothero] fetching', url);
+  fetch(url).then(function(r) {
+    if (!r.ok) { throw new Error('HTTP ' + r.status); }
+    return r.json();
+  }).then(function(d) {
+    if (d && d.x && d.y) {
+      w.x = d.x;
+      w.y = d.y;
+      phRemember(st, w);
+      phRefresh(i, false);
+    } else {
+      console.warn('[plothero] resample response missing x/y', d);
+    }
+  }).catch(function(err) {
+    console.error('[plothero] dynamic resample failed for trace', i, err);
+  }).then(function() {
+    st.pending.splice(st.pending.indexOf(w), 1);
+  });
+}
+function phRefresh(i, mayFetch) {
+  var st = phState[i];
+  var axis = gd.layout[st.axisKey];
+  if (axis && axis.autorange) {
+    if (st.shown !== st.original) {
+      console.debug('[plothero] axes reset -- restoring original', st.original.x.length, 'points for trace', i);
+      st.shown = st.original;
+      Plotly.restyle(gd, {x: [st.original.x], y: [st.original.y]}, [i]);
+    }
+    return;
+  }
+  var v = phView(st);
+  if (!v) {
+    console.warn('[plothero] no usable range on', st.axisKey, '-- skipping resample for trace', i);
+    return;
+  }
+  var low = phPad * v.s / 2;
+  var best = null, bestMargin = -Infinity;
+  st.cache.forEach(function(w) {
+    if (!phCovers(w, v, st)) return;
+    var m = phMargin(w, v, st);
+    if (w === st.shown && m >= low) m = Infinity;
+    if (m > bestMargin) { best = w; bestMargin = m; }
+  });
+  if (best) phShow(i, st, best);
+  if (!mayFetch || bestMargin >= low) return;
+  var inFlight = st.pending.some(function(w) { return phCovers(w, v, st) && phMargin(w, v, st) >= low; });
+  if (!inFlight) phFetch(i, st, v);
+}
+gd.on('plotly_relayout', function(evt) {
+  console.debug('[plothero] plotly_relayout fired', evt);
+  Object.keys(phState).forEach(function(i) { phRefresh(+i, false); });
+  clearTimeout(phTimer);
+  phTimer = setTimeout(function() {
+    Object.keys(phState).forEach(function(i) { phRefresh(+i, true); });
+  }, 150);
+});
+"""
 
 
 # ---------------------------------------------------------------------------
@@ -865,6 +1028,8 @@ class Figure:
             for i, trace in enumerate(self.traces):
                 if trace.was_downsampled():
                     spec["data"][i]["_phDownsample"] = True
+                    if trace.x_is_datetime:
+                        spec["data"][i]["_phDatetime"] = True
                     resampled_indices.append(i)
         spec_json = json.dumps(spec, allow_nan=False)
         div_id = f"fig-{id(self):x}"
@@ -945,7 +1110,7 @@ class Figure:
 
     @staticmethod
     def _dynamic_resample_js(div_id: str) -> str:
-        """JS that re-fetches full-fidelity data for the zoomed-in x-range on every pan/zoom.
+        """JS that keeps decimated traces at full fidelity for the visible x-range while zooming/panning.
 
         Calls back to ``/downsample`` on whatever server this page was
         loaded from. Logs to the browser console on every attempt/failure
@@ -953,66 +1118,32 @@ class Figure:
         HTML export opened directly (no such backend) is a legitimate case
         where these calls are expected to fail.
 
+        Each fetch covers the visible range plus ``DYNAMIC_RESAMPLE_PAD``
+        visible spans on each side (clamped to the data), at
+        ``DYNAMIC_RESAMPLE_POINTS`` points per visible span. Panning within
+        that window shows real data at once. Fetched windows are kept per
+        trace in a least-recently-used cache of
+        ``DYNAMIC_RESAMPLE_CACHE_SIZE`` entries. On every relayout the page
+        shows a cached window that covers the new view and was fetched at a
+        similar zoom level (``DYNAMIC_RESAMPLE_ZOOM_TOLERANCE``), without
+        waiting. Once the view gets within half a pad of the shown window's
+        edge, or no cached window fits, the next window is fetched after a
+        short debounce. A response that arrives after the view moved on is
+        cached, and only shown if it fits the current view.
+
         Plotly.newPlot() does not clone trace data, so ``spec.data[i]`` and
         ``gd.data[i]`` are the same object; Plotly.restyle() overwrites its
         ``.x``/``.y`` in place. A copy of each downsampled trace's original
-        arrays is snapshotted right after the initial plot renders so that
-        resetting/zooming back out (reported by Plotly as
-        ``evt['xaxis.autorange'] === true``, not a numeric range) can
-        restore the original view instead of being stuck on the last
-        zoomed-in fetch.
+        arrays is snapshotted right after the initial plot renders and shown
+        again whenever the x-axis is autoranged (reset/zoom back out).
         """
         return (
-            f"var gd = document.getElementById('{div_id}');\n"
-            f"console.info('[plothero] dynamic resample armed for div', '{div_id}');\n"
-            "var phOriginal = {};\n"
-            "spec.data.forEach(function(trace, i) {\n"
-            "  if (trace._phDownsample) {\n"
-            "    phOriginal[i] = {x: trace.x.slice(), y: trace.y.slice()};\n"
-            "  }\n"
-            "});\n"
-            "var phResampleTimer = null;\n"
-            "gd.on('plotly_relayout', function(evt) {\n"
-            "  console.debug('[plothero] plotly_relayout fired', evt);\n"
-            "  clearTimeout(phResampleTimer);\n"
-            "  phResampleTimer = setTimeout(function() {\n"
-            "    spec.data.forEach(function(trace, i) {\n"
-            "      if (!trace._phDownsample) return;\n"
-            "      var axisKey = 'xaxis' + (trace.xaxis || 'x').slice(1);\n"
-            "      var orig = phOriginal[i];\n"
-            "      if (orig && evt[axisKey + '.autorange'] === true) {\n"
-            "        console.debug('[plothero] axes reset -- restoring original', orig.x.length, 'points for trace', i);\n"
-            "        Plotly.restyle(gd, {x: [orig.x], y: [orig.y]}, [i]);\n"
-            "        return;\n"
-            "      }\n"
-            "      var axis = gd.layout[axisKey];\n"
-            "      var range = axis && axis.range;\n"
-            "      if (!range) {\n"
-            "        console.warn('[plothero] no range on', axisKey, '-- skipping resample for trace', i);\n"
-            "        return;\n"
-            "      }\n"
-            f"      var n = {DYNAMIC_RESAMPLE_POINTS};\n"
-            "      var url = '/downsample?trace=' + i\n"
-            "        + '&x0=' + encodeURIComponent(range[0])\n"
-            "        + '&x1=' + encodeURIComponent(range[1])\n"
-            "        + '&n=' + n;\n"
-            "      console.debug('[plothero] fetching', url);\n"
-            "      fetch(url).then(function(r) {\n"
-            "        if (!r.ok) { throw new Error('HTTP ' + r.status); }\n"
-            "        return r.json();\n"
-            "      }).then(function(d) {\n"
-            "        if (d && d.x && d.y) {\n"
-            "          console.debug('[plothero] resampled trace', i, 'to', d.x.length, 'points');\n"
-            "          Plotly.restyle(gd, {x: [d.x], y: [d.y]}, [i]);\n"
-            "        } else {\n"
-            "          console.warn('[plothero] resample response missing x/y', d);\n"
-            "        }\n"
-            "      }).catch(function(err) {\n"
-            "        console.error('[plothero] dynamic resample failed for trace', i, err);\n"
-            "      });\n"
-            "    });\n"
-            "  }, 150);\n"
-            "});\n"
+            _DYNAMIC_RESAMPLE_JS
+            .replace("__DIV_ID__", div_id)
+            .replace("__POINTS__", str(DYNAMIC_RESAMPLE_POINTS))
+            .replace("__PAD__", repr(float(DYNAMIC_RESAMPLE_PAD)))
+            .replace("__CACHE_SIZE__", str(DYNAMIC_RESAMPLE_CACHE_SIZE))
+            .replace("__ZOOM_TOLERANCE__", repr(float(DYNAMIC_RESAMPLE_ZOOM_TOLERANCE)))
         )
 
     @staticmethod

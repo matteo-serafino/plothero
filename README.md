@@ -192,7 +192,9 @@ Mirrors `plotly.graph_objects.Figure`:
 immediately, so a script that processes data and then plots it finishes
 normally while the figure stays open, like a MATLAB figure. Zooming into a
 decimated trace keeps re-fetching full-resolution data from that viewer
-process on every pan/zoom. The viewer exits on its own shortly after you
+process. Each fetch also covers one screen on each side of the view, and the
+page caches recent windows, so panning forward and back shows real data
+without waiting. The viewer exits on its own shortly after you
 close the last browser tab showing the figure. See
 [Downsampling → dynamic re-downsampling on zoom](https://plothero.matteoserafino.com/guide/downsampling/#dynamic-re-downsampling-on-zoom-figureshow-only).
 
@@ -391,6 +393,9 @@ The test suite (`tests/`) covers both layers:
   expansion, datetime handling, HTML/JSON output.
 - `tests/test_subplots.py` — `make_subplots` grid/domain math and its
   integration with `Figure.add_trace`/`update_xaxes`/`update_yaxes`.
+- `tests/test_resample_js.py`: the zoom/pan page script (padded fetches,
+  the pan cache, stale responses), run in Node with a fake Plotly.js
+  (`tests/resample_harness.js`). Skipped when `node` is not installed.
 
 ### 6. Releasing
 

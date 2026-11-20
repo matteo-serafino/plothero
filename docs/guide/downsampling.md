@@ -105,6 +105,26 @@ every zoom/pan with the new visible x-range. The server re-downsamples the
 trace's full-resolution data restricted to just that range, so what you see
 when zoomed in is the real signal, not a decimation artifact.
 
+### Panning is cached
+
+Each zoomed-in fetch covers more than the visible range: one extra screen
+width on each side, at the same density (about 20 000 points per screen,
+so about 60 000 per fetch). This makes panning smooth:
+
+- **Pan within the fetched window:** the data is already in the page, so it
+  shows up at once, even while you drag.
+- **Pan near the window's edge:** the page fetches the next window, centred
+  on the new view, in the background. You do not have to wait for it.
+- **Pan back:** the page keeps the last 8 windows per trace and reuses one
+  that covers the view, with no request to the server. Older windows are
+  dropped, so the page's memory stays bounded.
+- **Zoom in or out by more than 1.5x:** cached windows no longer have the
+  right density, so the page fetches a new one.
+
+Since a trace now holds a little more than the visible range, the y-axis
+autorange (e.g. after a horizontal-only zoom) also takes the data just
+outside the view into account.
+
 This only happens for `Figure.show()`, since it needs a live server to call
 back into. Static exports (`to_html()`, `write_html()`, `_repr_html_` in
 Jupyter) render the original fixed decimation at every zoom level — there's
