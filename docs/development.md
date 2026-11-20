@@ -94,9 +94,17 @@ publishes to PyPI, and updates the release.
 - **Tests** each wheel on a native runner: it installs the wheel into a
   clean environment, checks `plothero.rust_available()`, and runs the test
   suite with Python 3.9 and the newest stable Python.
-- **Publishes** to PyPI with an API token, then attaches the wheels
-  and the sdist to the GitHub release and replaces its notes with the
-  matching `CHANGELOG.md` section.
+- **Attests** every wheel and the sdist with a GitHub build provenance
+  attestation (`actions/attest-build-provenance`).
+- **Publishes** to PyPI with
+  [Trusted Publishing](https://docs.pypi.org/trusted-publishers/) (no API
+  token), which also uploads a
+  [PEP 740](https://peps.python.org/pep-0740/) attestation for each file.
+  It then attaches the wheels and the sdist to the GitHub release and
+  replaces its notes with the matching `CHANGELOG.md` section.
+
+Users can check where a file came from with the steps in
+[Verifying a download](installation.md#verifying-a-download).
 
 The workflow runs only when a release is published. Drafts, tag pushes,
 pull requests, and pushes to `main` do not trigger it. Nothing is
@@ -124,21 +132,44 @@ again.
 
 ### One-time PyPI setup
 
-The workflow uploads to PyPI with an API token stored in the repository
-secret `PYPI_API_TOKEN`. Before the first release:
+The publish job authenticates to PyPI with
+[Trusted Publishing](https://docs.pypi.org/trusted-publishers/): GitHub
+issues a short-lived OIDC token for the run, and PyPI accepts it only from
+the repository, workflow, and environment registered on the project. No
+API token is stored in GitHub.
 
-1. On PyPI, open **Account settings > API tokens** and click
-   **Add API token**. The `plothero` project does not exist on PyPI until
-   the first upload, so the first token needs the **Entire account**
-   scope.
-2. On GitHub, open **Settings > Secrets and variables > Actions**, click
-   **New repository secret**, name it `PYPI_API_TOKEN`, and paste the
-   token (including the `pypi-` prefix).
-3. Optionally, create an environment named `pypi` under
-   **Settings > Environments** and add required reviewers, so each upload
-   waits for a manual approval. The publish job runs in that environment
-   either way; GitHub creates it on first use if it does not exist.
+!!! warning "Configure the trusted publisher before the next release"
+    Without it, the publish job fails and nothing is uploaded to PyPI.
+    Delete the release and its tag, add the trusted publisher, and publish
+    the release again.
 
-After the first release, replace the token with one scoped to the
-`plothero` project only, update the secret, and delete the account-wide
-token.
+1. On PyPI, open the `plothero` project, then
+   **Manage > Publishing > Add a new publisher > GitHub**, and enter:
+
+    | Field | Value |
+    |---|---|
+    | Owner | `matteo-serafino` |
+    | Repository name | `plothero` |
+    | Workflow name | `release.yml` |
+    | Environment name | `pypi` |
+
+2. Optionally, create an environment named `pypi` under
+   **Settings > Environments** on GitHub and add required reviewers, so
+   each upload waits for a manual approval. The publish job runs in that
+   environment either way; GitHub creates it on first use if it does not
+   exist.
+
+Once a release has gone out through Trusted Publishing, remove the old
+token: delete the `PYPI_API_TOKEN` secret under
+**Settings > Secrets and variables > Actions** on GitHub, and revoke the
+token under **Account settings > API tokens** on PyPI.
+
+### Security
+
+- [`SECURITY.md`](https://github.com/matteo-serafino/plothero/blob/main/SECURITY.md)
+  explains how to report a vulnerability privately. Reports arrive as
+  GitHub Security Advisories, which requires **Private vulnerability
+  reporting** to be enabled under **Settings > Code security** on GitHub.
+- [Dependabot](https://github.com/matteo-serafino/plothero/blob/main/.github/dependabot.yml)
+  opens a weekly pull request that bumps the GitHub Actions used in
+  `.github/workflows/`.

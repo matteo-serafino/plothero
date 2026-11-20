@@ -2,8 +2,10 @@ name: Release
 
 # Runs only when a GitHub release is published. Builds abi3 wheels (one per
 # platform, Python 3.9+) and the sdist, tests every wheel from a clean
-# environment, publishes to PyPI, then attaches the files to the release
-# and sets its notes from CHANGELOG.md.
+# environment, signs every file with a GitHub build provenance attestation,
+# publishes to PyPI with Trusted Publishing (which uploads PEP 740
+# attestations), then attaches the files to the release and sets its notes
+# from CHANGELOG.md.
 # Generated with `maturin generate-ci github`, then trimmed.
 
 on:
@@ -173,7 +175,11 @@ jobs:
     environment:
       name: pypi
       url: https://pypi.org/p/plothero
-    permissions: {}
+    permissions:
+      # OIDC token for PyPI Trusted Publishing and for signing attestations.
+      id-token: write
+      # Store the build provenance attestations on GitHub.
+      attestations: write
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -181,12 +187,19 @@ jobs:
           path: dist
           merge-multiple: true
 
-      # Uploads with an API token stored in the PYPI_API_TOKEN secret.
-      # Attestations need trusted publishing, so they are turned off.
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      # Signs a SLSA build provenance attestation for every wheel and the
+      # sdist. Verify a file with:
+      #   gh attestation verify <file> --repo matteo-serafino/plothero
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v3
         with:
-          password: ${{ secrets.PYPI_API_TOKEN }}
-          attestations: false
+          subject-path: dist/*
+
+      # Trusted Publishing: no API token. PyPI must list this repository,
+      # this workflow (release.yml), and the "pypi" environment as a
+      # trusted publisher. The action also signs and uploads a PEP 740
+      # attestation per file, shown as provenance on PyPI.
+      - uses: pypa/gh-action-pypi-publish@release/v1
 
   release:
     name: Update GitHub release

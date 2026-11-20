@@ -86,6 +86,9 @@ compiled extension is active with:
 python -c "import plothero as ph; print(ph.rust_available())"  # True
 ```
 
+Every release file is signed with PyPI and GitHub provenance attestations.
+See [Verifying a download](https://plothero.matteoserafino.com/installation/#verifying-a-download).
+
 ### Local development
 
 See the [Development](#development) section below for the full setup,
@@ -392,10 +395,14 @@ The test suite (`tests/`) covers both layers:
 ### 6. Releasing
 
 Publishing a GitHub release whose tag is `v` plus the version in
-`Cargo.toml` builds and tests the wheels, publishes them to PyPI, and
-attaches them to the release. See
+`Cargo.toml` builds and tests the wheels, publishes them to PyPI with
+Trusted Publishing, and attaches them to the release. Every file carries a
+PyPI (PEP 740) and a GitHub build provenance attestation. See
 [Releasing](https://plothero.matteoserafino.com/development/#7-releasing) in the docs for
-the full steps and the one-time PyPI setup.
+the full steps and the one-time PyPI setup, and
+[Verifying a download](https://plothero.matteoserafino.com/installation/#verifying-a-download)
+to check a file's provenance. To report a vulnerability, see
+[SECURITY.md](SECURITY.md).
 
 ---
 

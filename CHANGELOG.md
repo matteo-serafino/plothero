@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Provenance for release files. The release workflow signs every wheel and
+  the sdist with a GitHub build provenance attestation
+  (`actions/attest-build-provenance`), verifiable with
+  `gh attestation verify`, and PyPI now stores a PEP 740 attestation for
+  each file. See "Verifying a download" in the installation docs.
+- `SECURITY.md` with the supported versions and how to report a
+  vulnerability privately through GitHub Security Advisories.
+- Dependabot configuration (`.github/dependabot.yml`) that keeps the
+  GitHub Actions in the workflows up to date.
+
+### Changed
+
+- The release workflow publishes to PyPI with Trusted Publishing (OIDC)
+  instead of the `PYPI_API_TOKEN` secret. A trusted publisher for
+  `release.yml` and the `pypi` environment must be registered on PyPI
+  before the next release.
+
 ## [0.3.0-beta.1] - 2026-10-31
 
 ### Added

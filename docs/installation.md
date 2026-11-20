@@ -69,6 +69,41 @@ extension during installation. This requires the Rust toolchain (see
 [Installing Rust and Cargo](#installing-rust-and-cargo)) and takes longer
 than installing a wheel.
 
+## Verifying a download
+
+Every wheel and sdist on PyPI is built and published by the
+[release workflow](https://github.com/matteo-serafino/plothero/blob/main/.github/workflows/release.yml)
+and carries two signed attestations that tie the file to the commit and
+workflow run that produced it.
+
+**PyPI provenance ([PEP 740](https://peps.python.org/pep-0740/)).** The
+workflow publishes with
+[Trusted Publishing](https://docs.pypi.org/trusted-publishers/), so PyPI
+stores an attestation for each file. Open a file on
+[pypi.org/project/plothero/#files](https://pypi.org/project/plothero/#files)
+and look at **Provenance**, or verify it from the command line with
+[`pypi-attestations`](https://pypi.org/project/pypi-attestations/):
+
+```bash
+pip install pypi-attestations
+pypi-attestations verify pypi --repository https://github.com/matteo-serafino/plothero \
+    pypi:plothero-X.Y.Z-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+```
+
+**GitHub build provenance.** The same files are also attested on GitHub
+([SLSA](https://slsa.dev/) build provenance). Download a file and check it
+with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+pip download plothero --no-deps --only-binary :all: -d dist
+gh attestation verify dist/plothero-*.whl --repo matteo-serafino/plothero
+```
+
+The attestations are listed under
+[Attestations](https://github.com/matteo-serafino/plothero/attestations)
+on GitHub. Releases up to and including 0.3.0-beta.1 have no
+attestations.
+
 ## Local development
 
 See [Development](development.md) for the full clone → venv → build → test
