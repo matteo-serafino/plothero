@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from plothero import DownsampleMethod
+from plothero import DownsampleMethod, graph_objects
 from plothero.graph_objects import (
     DYNAMIC_RESAMPLE_CACHE_SIZE,
     DYNAMIC_RESAMPLE_PAD,
@@ -17,7 +17,11 @@ from plothero.graph_objects import (
     Heatmap,
     Layout,
     Scatter,
+    _datetime64_to_ns,
+    _datetime_bound_to_seconds,
     expand_underscore,
+    to_numeric,
+    to_plotly_json,
 )
 
 
@@ -954,3 +958,189 @@ class TestHeartbeatHtml:
         fig.add_scatter(y=[1, 2, 3])
         html = fig.to_html(_heartbeat_ms=1500)
         assert html.index("/heartbeat") < html.index("cdn.plot.ly")
+
+
+class TestToPlotlyJson:
+    def test_numpy_scalar_becomes_python_scalar(self):
+        out = to_plotly_json({"a": np.float64(1.5), "b": np.int64(3)})
+        assert out == {"a": 1.5, "b": 3}
+        assert type(out["a"]) is float and type(out["b"]) is int
+
+    def test_enum_becomes_its_value(self):
+        assert to_plotly_json([DownsampleMethod.M4]) == ["m4"]
+
+    def test_object_with_to_plotly_json_is_converted(self):
+        class Custom:
+            def to_plotly_json(self):
+                return {"type": "custom"}
+
+        assert to_plotly_json({"k": Custom()}) == {"k": {"type": "custom"}}
+
+    def test_plain_values_pass_through(self):
+        assert to_plotly_json("text") == "text"
+        assert to_plotly_json(None) is None
+
+
+class TestToNumericObjects:
+    def test_object_array_of_date_strings_is_datetime(self):
+        arr = np.array(["2024-01-01", "2024-01-02"], dtype=object)
+        out, is_dt = to_numeric(arr)
+        assert is_dt
+        np.testing.assert_allclose(np.diff(out), [86400.0])
+        assert out[0] == pd.Timestamp("2024-01-01").timestamp()
+
+    @pytest.mark.filterwarnings("ignore:Could not infer format")
+    def test_object_array_of_non_dates_is_rejected(self):
+        arr = np.array(["abc", "def"], dtype=object)
+        with pytest.raises(ValueError):
+            to_numeric(arr)
+
+
+class TestDatetimeBounds:
+    def test_nat_has_no_ns_value(self):
+        assert _datetime64_to_ns(np.datetime64("NaT", "ns")) is None
+
+    def test_calendar_units_are_converted_exactly(self):
+        assert _datetime64_to_ns(np.datetime64("1970-02", "M")) == 31 * 86400 * 10**9
+        assert _datetime64_to_ns(np.datetime64("1970", "Y")) == 0
+
+    def test_numpy_path_without_pandas_matches_pandas(self, monkeypatch):
+        raw = "2024-03-05T06:07:08"  # not the zero-padded Plotly format
+        expected = _datetime_bound_to_seconds(raw)
+        monkeypatch.setitem(sys.modules, "pandas", None)
+        assert _datetime_bound_to_seconds(raw) == expected
+
+    def test_numpy_path_keeps_subsecond_digits(self, monkeypatch):
+        monkeypatch.setitem(sys.modules, "pandas", None)
+        got = _datetime_bound_to_seconds("2024-03-05T06:07:08.123456789")
+        assert got == pytest.approx(pd.Timestamp("2024-03-05T06:07:08.123456789").timestamp(), abs=1e-6)
+
+    def test_numpy_path_far_out_year_is_outside_ns_range(self, monkeypatch):
+        monkeypatch.setitem(sys.modules, "pandas", None)
+        far = _datetime_bound_to_seconds("9999-01-01")
+        assert far > pd.Timestamp.max.timestamp()
+
+    def test_pandas_overflow_falls_back_to_numpy(self, monkeypatch):
+        def boom(*args, **kwargs):
+            raise OverflowError("out of range")
+
+        monkeypatch.setattr(pd, "to_datetime", boom)
+        got = _datetime_bound_to_seconds("2024-03-05T06:07:08")
+        assert got == pytest.approx(float(np.datetime64("2024-03-05T06:07:08", "s").astype(np.int64)))
+
+
+class TestReprs:
+    def test_trace_reprs(self):
+        assert repr(Scatter(y=[1, 2, 3], name="s")) == "Scatter(name='s', mode='lines+markers', n=3)"
+        assert repr(Bar(y=[1], name="b")) == "Bar(name='b', orientation=None)"
+        assert repr(Heatmap(z=[[1]], name="h")) == "Heatmap(name='h')"
+
+    def test_figure_repr_counts_traces_and_shows_title(self):
+        fig = Figure(layout={"title": "T"})
+        fig.add_trace(Scatter(y=[1, 2]))
+        assert repr(fig) == "Figure(traces=1, title={'text': 'T'})"
+
+
+class TestFigureConversions:
+    def test_figure_to_plotly_json_equals_to_dict(self):
+        fig = Figure([Scatter(y=[1, 2, 3])], layout={"title": "T"})
+        assert fig.to_plotly_json() == fig.to_dict()
+
+    def test_layout_object_is_copied_and_extended_with_kwargs(self):
+        layout = Layout(title="T")
+        fig = Figure(layout=layout, xaxis_title="x")
+        layout.update(title="changed")
+        spec = fig.to_dict()["layout"]
+        assert spec["title"] == {"text": "T"}
+        assert spec["xaxis"]["title"] == "x"
+
+    def test_layout_object_without_kwargs(self):
+        fig = Figure(layout=Layout(title="T"))
+        assert fig.to_dict()["layout"]["title"] == {"text": "T"}
+
+    def test_repr_html_is_a_cdn_fragment(self):
+        html = Figure([Scatter(y=[1, 2])])._repr_html_()
+        assert "cdn.plot.ly" in html
+        assert "<html" not in html
+
+    def test_to_plotly_figure_returns_real_plotly_figure(self):
+        go = pytest.importorskip("plotly.graph_objects")
+        real = Figure([Scatter(y=[1, 2, 3], name="s")]).to_plotly_figure()
+        assert isinstance(real, go.Figure)
+        assert list(real.data[0].y) == [1, 2, 3]
+
+    def test_to_plotly_figure_without_plotly_raises_helpful_error(self, monkeypatch):
+        monkeypatch.setitem(sys.modules, "plotly", None)
+        monkeypatch.setitem(sys.modules, "plotly.graph_objects", None)
+        with pytest.raises(ImportError, match="pip install plotly"):
+            Figure([Scatter(y=[1])]).to_plotly_figure()
+
+
+class TestInlinePlotlyJs:
+    def test_inline_embeds_bundle_when_available(self, tmp_path, monkeypatch):
+        import plotly
+        pkg = tmp_path / "plotly"
+        (pkg / "package_data").mkdir(parents=True)
+        (pkg / "package_data" / "plotly.min.js").write_text("window.FAKE_PLOTLY=1;", encoding="utf-8")
+        monkeypatch.setattr(plotly, "__file__", str(pkg / "__init__.py"))
+        html = Figure([Scatter(y=[1, 2])]).to_html(include_plotlyjs="inline")
+        assert "<script>window.FAKE_PLOTLY=1;</script>" in html
+        assert "cdn.plot.ly" not in html
+
+    def test_inline_falls_back_to_cdn_without_bundle(self, tmp_path, monkeypatch):
+        import plotly
+        monkeypatch.setattr(plotly, "__file__", str(tmp_path / "__init__.py"))
+        html = Figure([Scatter(y=[1, 2])]).to_html(include_plotlyjs="inline")
+        assert 'src="https://cdn.plot.ly' in html
+
+    def test_inline_falls_back_to_cdn_without_plotly(self, monkeypatch):
+        monkeypatch.setitem(sys.modules, "plotly", None)
+        html = Figure([Scatter(y=[1, 2])]).to_html(include_plotlyjs="inline")
+        assert 'src="https://cdn.plot.ly' in html
+
+
+class TestRequestHandlerPost:
+    @pytest.fixture
+    def served(self):
+        import threading
+        from http.server import ThreadingHTTPServer
+
+        class Tracker:
+            def __init__(self):
+                self.calls = []
+
+            def activity(self):
+                self.calls.append(("activity",))
+
+            def closed(self, page_id):
+                self.calls.append(("closed", page_id))
+
+        tracker = Tracker()
+        handler = graph_objects._make_request_handler(b"<html></html>", [], tracker)
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        yield server, tracker
+        server.shutdown()
+        server.server_close()
+
+    @staticmethod
+    def _post(server, path):
+        import urllib.error
+        import urllib.request
+        url = f"http://127.0.0.1:{server.server_address[1]}{path}"
+        req = urllib.request.Request(url, data=b"", method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                return resp.status
+        except urllib.error.HTTPError as exc:
+            return exc.code
+
+    def test_post_closed_notifies_tracker(self, served):
+        server, tracker = served
+        assert self._post(server, "/closed?page=abc") == 204
+        assert ("activity",) in tracker.calls
+        assert any(c[0] == "closed" for c in tracker.calls)
+
+    def test_post_to_unknown_path_is_404(self, served):
+        server, _ = served
+        assert self._post(server, "/nope") == 404
