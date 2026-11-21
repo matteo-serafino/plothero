@@ -422,3 +422,23 @@ class TestScriptExits:
         finally:
             if _pid_alive(pid):
                 os.kill(pid, signal.SIGTERM)
+
+
+class TestDetachKwargs:
+    def test_posix_starts_a_new_session(self, monkeypatch):
+        monkeypatch.setattr(_viewer.os, "name", "posix")
+        assert _viewer._detach_kwargs() == {"start_new_session": True}
+
+    def test_windows_uses_detached_process_flags(self, monkeypatch):
+        # DETACHED_PROCESS only exists in subprocess on Windows, so fake it.
+        monkeypatch.setattr(_viewer.os, "name", "nt")
+        monkeypatch.setattr(_viewer.subprocess, "DETACHED_PROCESS", 0x8, raising=False)
+        monkeypatch.setattr(_viewer.subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200, raising=False)
+        assert _viewer._detach_kwargs() == {"creationflags": 0x208}
+
+
+class TestMainUsage:
+    @pytest.mark.parametrize("argv", [[], ["a", "b"]])
+    def test_wrong_argument_count_prints_usage(self, argv, capsys):
+        assert _viewer.main(argv) == 2
+        assert "usage:" in capsys.readouterr().err
