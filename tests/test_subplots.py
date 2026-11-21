@@ -115,6 +115,29 @@ class TestMakeSubplots:
         assert fig.layout.to_dict()["title"] == {"text": "Grid"}
 
 
+class TestMakeSubplotsValidation:
+    def test_rejects_negative_horizontal_spacing(self):
+        with pytest.raises(ValueError, match="horizontal_spacing must be >= 0"):
+            make_subplots(rows=1, cols=2, horizontal_spacing=-0.1)
+
+    def test_rejects_negative_vertical_spacing(self):
+        with pytest.raises(ValueError, match="vertical_spacing must be >= 0"):
+            make_subplots(rows=2, cols=1, vertical_spacing=-0.1)
+
+
+class TestMakeSubplotsAnnotations:
+    def test_user_annotations_are_appended_after_subplot_titles(self):
+        extra = {"text": "note", "x": 0.5, "y": 0.5}
+        fig = make_subplots(rows=1, cols=2, subplot_titles=["A", "B"], annotations=[extra])
+        texts = [a["text"] for a in fig.layout.to_dict()["annotations"]]
+        assert texts == ["A", "B", "note"]
+
+    def test_user_annotations_without_titles(self):
+        extra = {"text": "note", "x": 0.5, "y": 0.5}
+        fig = make_subplots(rows=1, cols=1, annotations=[extra])
+        assert fig.layout.to_dict()["annotations"] == [extra]
+
+
 class TestFigureSubplotIntegration:
     def test_add_trace_assigns_axis_refs(self):
         fig = make_subplots(rows=1, cols=2)
