@@ -46,6 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   longer re-fetches, and a response that arrives after the view moved on
   is cached instead of overwriting the current view.
 
+### Fixed
+
+- Bare `flake8` no longer lints virtualenvs, build output or `.claude` worktrees.
+
 ## [0.3.0-beta.1] - 2026-10-31
 
 ### Added
