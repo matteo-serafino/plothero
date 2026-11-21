@@ -1,0 +1,11 @@
+{
+  "agent": "lead",
+  "permissions": {
+    "allow": [
+      "Bash(gh pr create *)"
+    ]
+  },
+  "enabledMcpjsonServers": [
+    "linear"
+  ]
+}
