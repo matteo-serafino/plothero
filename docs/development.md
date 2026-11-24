@@ -85,6 +85,10 @@ Coverage measures it too, through coverage's subprocess support
 `parallel = true`). `pytest-cov` combines the per-process data files at
 the end of the run.
 
+The report fails when total coverage drops below 95% (`fail_under = 95` in
+`[tool.coverage.report]`), so the command above exits non-zero below the
+floor. Add tests for new code instead of lowering it.
+
 The Rust extension changes what is measured: `_lttb_py`, `_minmax_py` and
 `_m4_py` in `downsample.py` run only without it. To measure the pure-Python
 fallback, remove the compiled extension (`plothero/_core*.so`, or

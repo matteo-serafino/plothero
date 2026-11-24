@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A 95% total coverage floor (`fail_under = 95`): the coverage command
+  fails when coverage drops below it. See the development docs.
 - Provenance for release files. The release workflow signs every wheel and
   the sdist with a GitHub build provenance attestation
   (`actions/attest-build-provenance`), verifiable with
