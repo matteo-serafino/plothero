@@ -77,7 +77,7 @@ ruff check --fix    # also apply safe fixes, such as sorting imports
 `ruff` is the only linter. It is configured under `[tool.ruff]` in
 `pyproject.toml`: pycodestyle (`E`, `W`), pyflakes (`F`), import order
 (`I`), flake8-bugbear (`B`), NumPy-specific rules (`NPY`) and ruff-specific
-rules (`RUF`), with a line length of 120, with `E501` (line too long) and `E722` (bare `except:`) enforced. Imports are
+rules (`RUF`), pytest style (`PT`: every `pytest.raises` pins its error with `match=`), with a line length of 120, with `E501` (line too long) and `E722` (bare `except:`) enforced. Imports are
 grouped as built-in, third party, then `plothero`. Virtualenvs, build
 output and `.claude` worktrees are excluded. The full check before a pull
 request is `maturin develop && pytest && ruff check`.

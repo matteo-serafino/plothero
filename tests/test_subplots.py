@@ -1,14 +1,18 @@
+import re
+
 import pytest
 
 import plothero.graph_objects as go
 from plothero.subplots import make_subplots
 
+NO_GRID = re.escape("row/col were given but this figure was not created with make_subplots()")
+
 
 class TestMakeSubplots:
     def test_rejects_non_positive_grid(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("rows and cols must both be >= 1")):
             make_subplots(rows=0, cols=1)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("rows and cols must both be >= 1")):
             make_subplots(rows=1, cols=0)
 
     def test_single_cell_spans_full_domain(self):
@@ -54,27 +58,27 @@ class TestMakeSubplots:
         assert col1_width == pytest.approx(3 * col2_width)
 
     def test_rejects_mismatched_column_widths_length(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("column_widths must have length 2, got 3")):
             make_subplots(rows=1, cols=2, column_widths=[1, 2, 3])
 
     def test_rejects_mismatched_row_heights_length(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("row_heights must have length 2, got 3")):
             make_subplots(rows=2, cols=1, row_heights=[1, 2, 3])
 
     def test_rejects_spacing_too_large(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("horizontal_spacing is too large for the number of columns")):
             make_subplots(rows=1, cols=3, horizontal_spacing=0.6)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("vertical_spacing is too large for the number of rows")):
             make_subplots(rows=3, cols=1, vertical_spacing=0.6)
 
     def test_rejects_non_positive_column_widths(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("column_widths must be all positive, got [3, -1]")):
             make_subplots(rows=1, cols=2, column_widths=[3, -1])
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("column_widths must be all positive, got [1, 0]")):
             make_subplots(rows=1, cols=2, column_widths=[1, 0])
 
     def test_rejects_non_positive_row_heights(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("row_heights must be all positive, got [2, -1]")):
             make_subplots(rows=2, cols=1, row_heights=[2, -1])
 
     def test_subplot_titles_become_annotations(self):
@@ -89,7 +93,7 @@ class TestMakeSubplots:
         assert [a["text"] for a in annotations] == ["Left"]
 
     def test_rejects_wrong_subplot_titles_length(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("subplot_titles must have length rows*cols=2, got 1")):
             make_subplots(rows=1, cols=2, subplot_titles=("Only one",))
 
     def test_no_annotations_key_when_no_titles(self):
@@ -169,17 +173,17 @@ class TestFigureSubplotIntegration:
 
     def test_row_col_without_make_subplots_raises(self):
         fig = go.Figure()
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=NO_GRID):
             fig.add_trace(go.Scatter(y=[1]), row=1, col=1)
 
     def test_row_without_col_raises(self):
         fig = make_subplots(rows=1, cols=2)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("row and col must be given together")):
             fig.add_trace(go.Scatter(y=[1]), row=1)
 
     def test_out_of_range_row_col_raises(self):
         fig = make_subplots(rows=2, cols=2)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("(row=3, col=1) is out of range for a 2x2 subplot grid")):
             fig.add_trace(go.Scatter(y=[1]), row=3, col=1)
 
     def test_trace_without_row_col_is_unaffected(self):
@@ -232,12 +236,12 @@ class TestFigureSubplotIntegration:
 
     def test_update_axes_row_without_col_raises(self):
         fig = make_subplots(rows=1, cols=2)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("row and col must be given together")):
             fig.update_xaxes(title="X", row=1)
 
     def test_update_axes_row_col_without_subplot_grid_raises(self):
         fig = go.Figure()
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=NO_GRID):
             fig.update_yaxes(title="Y", row=1, col=1)
 
     def test_full_grid_renders_to_html(self):

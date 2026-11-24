@@ -22,7 +22,7 @@ pytest tests/test_downsample.py     # one file
 pytest -k datetime                  # by keyword
 
 # Lint
-ruff check                          # config in [tool.ruff] in pyproject.toml (E, W, F, I, B, NPY, RUF; line length 120; E501 and E722 enforced)
+ruff check                          # config in [tool.ruff] in pyproject.toml (E, W, F, I, B, NPY, RUF, PT; line length 120; E501 and E722 enforced)
 ruff check --fix                    # also sorts imports: built-in, third party, plothero
 
 # Docs (MkDocs + Material + mkdocstrings)

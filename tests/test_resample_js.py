@@ -82,7 +82,8 @@ def test_zoom_fetches_a_padded_window_after_the_debounce(tmp_path):
 def test_pan_inside_the_window_needs_no_fetch_or_restyle(tmp_path):
     steps = [*_zoom(40_000, 41_000), {"op": "relayout", "range": [40_400, 41_400]}, {"op": "timers"}]
     *_, pan, timers = _run(_numeric_figure(), steps, tmp_path)
-    assert pan == [] and timers == []
+    assert pan == []
+    assert timers == []
 
 
 def test_pan_near_the_window_edge_prefetches_the_next_window(tmp_path):
@@ -99,7 +100,8 @@ def test_pan_back_reuses_the_cached_window_at_once(tmp_path):
     ]
     *_, back, timers = _run(_numeric_figure(), steps, tmp_path)
     assert _restyles(back) == [("39000", "42000")]
-    assert _fetches(back) == [] and _fetches(timers) == []
+    assert _fetches(back) == []
+    assert _fetches(timers) == []
 
 
 def test_zooming_past_the_tolerance_fetches_new_detail(tmp_path):
@@ -112,7 +114,8 @@ def test_zooming_past_the_tolerance_fetches_new_detail(tmp_path):
 def test_y_only_relayout_does_not_refetch(tmp_path):
     steps = [*_zoom(40_000, 41_000), {"op": "yzoom"}, {"op": "timers"}]
     *_, yzoom, timers = _run(_numeric_figure(), steps, tmp_path)
-    assert yzoom == [] and timers == []
+    assert yzoom == []
+    assert timers == []
 
 
 def test_reset_restores_the_original_decimation_without_fetching(tmp_path):
@@ -150,8 +153,10 @@ def test_cache_keeps_only_the_most_recent_windows(tmp_path):
     steps += [{"op": "relayout", "range": [starts[1], starts[1] + 1_000]}, {"op": "timers"}]
     steps += [{"op": "relayout", "range": [starts[0], starts[0] + 1_000]}, {"op": "timers"}]
     *_, second, second_timers, oldest, oldest_timers = _run(_numeric_figure(), steps, tmp_path)
-    assert _restyles(second) and _fetches(second_timers) == []
-    assert _restyles(oldest) == [] and len(_fetches(oldest_timers)) == 1
+    assert _restyles(second)
+    assert _fetches(second_timers) == []
+    assert _restyles(oldest) == []
+    assert len(_fetches(oldest_timers)) == 1
 
 
 def test_datetime_window_round_trips_through_the_real_server(tmp_path):

@@ -239,7 +239,8 @@ class TestPythonFallbacks:
         x, y = _signal(100)
         ox, oy = _minmax_py(x, y, 1)
         assert len(ox) <= 2
-        assert y.min() in oy and y.max() in oy
+        assert y.min() in oy
+        assert y.max() in oy
 
     def test_m4_passthrough(self):
         x, y = _signal(10)
@@ -278,7 +279,7 @@ class TestDispatchWithoutRust:
         assert ds.rust_available() is False
 
     @pytest.mark.parametrize(
-        "name, attr",
+        ("name", "attr"),
         [("lttb_downsample", "_lttb_rs"), ("minmax_downsample", "_minmax_rs"), ("m4_downsample", "_m4_rs")],
     )
     def test_public_functions_use_rust_when_flagged(self, monkeypatch, name, attr):

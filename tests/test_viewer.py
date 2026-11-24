@@ -1,6 +1,7 @@
 import json
 import os
 import queue
+import re
 import signal
 import socket
 import subprocess
@@ -228,7 +229,7 @@ class TestLaunch:
         monkeypatch.setattr(_viewer.tempfile, "mkdtemp", lambda prefix: str(tmp_path / "payload"))
         (tmp_path / "payload").mkdir()
         monkeypatch.setattr(_viewer.sys, "executable", str(tmp_path / "no-such-python"))
-        with pytest.raises(OSError):
+        with pytest.raises(OSError, match=re.escape(str(tmp_path / "no-such-python"))):
             _viewer.launch(_numeric_figure())
         assert not (tmp_path / "payload").exists()
 
@@ -408,7 +409,8 @@ class TestScriptExits:
             assert _pid_alive(pid), "viewer died together with the script"
 
             status, body = _get(url)
-            assert status == 200 and "_phDownsample" in body.decode()
+            assert status == 200
+            assert "_phDownsample" in body.decode()
 
             x0, x1 = "2024-01-01 00:05:00", "2024-01-01 00:06:00"
             query = urllib.parse.urlencode({"trace": 0, "x0": x0, "x1": x1, "n": 2000})

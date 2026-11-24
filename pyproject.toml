@@ -81,7 +81,7 @@ line-length = 120
 extend-exclude = [".venv", "venv", "build", "dist", "target", "site", ".claude"]
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "I", "B", "NPY", "RUF"]
+select = ["E", "W", "F", "I", "B", "NPY", "RUF", "PT"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["plothero"]

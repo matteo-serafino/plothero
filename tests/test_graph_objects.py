@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 
 import numpy as np
@@ -27,14 +28,14 @@ from plothero.graph_objects import (
 
 class TestScatter:
     def test_requires_y(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("Scatter requires 'y'")):
             Scatter(x=[1, 2, 3])
 
     def test_implicit_x_when_omitted(self):
         s = Scatter(y=[10, 20, 30])
         np.testing.assert_array_equal(s.x_numeric, [0.0, 1.0, 2.0])
 
-    @pytest.mark.parametrize("n,expected_mode", [(5, "lines+markers"), (100, "lines")])
+    @pytest.mark.parametrize(("n", "expected_mode"), [(5, "lines+markers"), (100, "lines")])
     def test_default_mode_depends_on_size(self, n, expected_mode):
         s = Scatter(y=np.arange(n))
         assert s.mode == expected_mode
@@ -211,19 +212,33 @@ class TestScatter:
 
         assert s.resample_range(x0, x1, n=1_000) == expected
 
-    @pytest.mark.parametrize("bad", ["not-a-date", "", "NaT"])
-    def test_resample_range_datetime_rejects_unparseable_bound_without_pandas(self, monkeypatch, bad):
+    @pytest.mark.parametrize(
+        ("bad", "message"),
+        [
+            ("not-a-date", 'Error parsing datetime string "not-a-date"'),
+            ("", "invalid datetime range bound: ''"),
+            ("NaT", "invalid datetime range bound: 'NaT'"),
+        ],
+    )
+    def test_resample_range_datetime_rejects_unparseable_bound_without_pandas(self, monkeypatch, bad, message):
         x = np.arange("2026-01-01", "2026-01-02", dtype="datetime64[s]")
         s = Scatter(x=x, y=np.arange(len(x), dtype=np.float64))
         monkeypatch.setitem(sys.modules, "pandas", None)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape(message)):
             s.resample_range(bad, "2026-01-01 00:10:00", n=100)
 
-    @pytest.mark.parametrize("bad", ["not-a-date", "", "NaT"])
-    def test_resample_range_datetime_rejects_unparseable_bound(self, bad):
+    @pytest.mark.parametrize(
+        ("bad", "message"),
+        [
+            ("not-a-date", "not-a-date"),
+            ("", "invalid datetime range bound: ''"),
+            ("NaT", "invalid datetime range bound: 'NaT'"),
+        ],
+    )
+    def test_resample_range_datetime_rejects_unparseable_bound(self, bad, message):
         ts = pd.date_range("2026-01-01", periods=1_000, freq="s")
         s = Scatter(x=ts, y=np.arange(len(ts), dtype=np.float64))
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape(message)):
             s.resample_range(bad, "2026-01-01 00:10:00", n=100)
 
     @pytest.mark.parametrize("hide_pandas", [False, True], ids=["pandas", "no-pandas"])
@@ -250,7 +265,7 @@ class TestScatter:
 
 class TestBar:
     def test_requires_x_or_y(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("Bar requires 'x' and/or 'y'")):
             Bar()
 
     def test_accepts_x_only(self):
@@ -292,7 +307,7 @@ class TestBar:
 
 class TestHeatmap:
     def test_requires_z(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("Heatmap requires 'z'")):
             Heatmap()
 
     def test_never_downsampled(self):
@@ -907,7 +922,8 @@ class TestServeFigureLocally:
         _url, server = _serve_figure_locally(fig)
         try:
             new_threads = set(threading.enumerate()) - before
-            assert new_threads and all(not t.daemon for t in new_threads)
+            assert new_threads
+            assert all(not t.daemon for t in new_threads)
         finally:
             server.shutdown()
 
@@ -964,7 +980,8 @@ class TestToPlotlyJson:
     def test_numpy_scalar_becomes_python_scalar(self):
         out = to_plotly_json({"a": np.float64(1.5), "b": np.int64(3)})
         assert out == {"a": 1.5, "b": 3}
-        assert type(out["a"]) is float and type(out["b"]) is int
+        assert type(out["a"]) is float
+        assert type(out["b"]) is int
 
     def test_enum_becomes_its_value(self):
         assert to_plotly_json([DownsampleMethod.M4]) == ["m4"]
@@ -992,7 +1009,7 @@ class TestToNumericObjects:
     @pytest.mark.filterwarnings("ignore:Could not infer format")
     def test_object_array_of_non_dates_is_rejected(self):
         arr = np.array(["abc", "def"], dtype=object)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=re.escape("could not convert string to float: 'abc'")):
             to_numeric(arr)
 
 

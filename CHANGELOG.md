@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Ruff rule set `PT` (flake8-pytest-style) is now enforced. Every
+  `pytest.raises` in the tests pins the exact error message with `match=`,
+  combined asserts are split and `parametrize` names are tuples.
 - Ruff rule sets `B` (bugbear), `NPY` (NumPy) and `RUF` (ruff-specific) are
   now enforced, alongside `E`, `W`, `F` and `I`. The few hits were fixed
   (sorted `__all__`, unused `noqa` comments, unused unpacked variables and
