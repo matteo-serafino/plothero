@@ -19,9 +19,9 @@ Run: python examples/walkthrough/04_benchmark.py
 import time
 
 import pandas as pd
+from common import load_household_power
 
 import plothero as ph
-from common import load_household_power
 
 df = load_household_power()
 x = (df.index - df.index[0]).total_seconds().to_numpy()  # seconds since the first sample

@@ -24,8 +24,6 @@ just slower. Build it with ``maturin develop --release``.
 from importlib.metadata import version as _pkg_version
 
 from plothero import graph_objects, subplots
-from plothero.graph_objects import Bar, Figure, Heatmap, Layout, Scatter
-from plothero.subplots import make_subplots
 from plothero.downsample import (
     DEFAULT_THRESHOLD,
     DownsampleMethod,
@@ -34,6 +32,8 @@ from plothero.downsample import (
     minmax_downsample,
     rust_available,
 )
+from plothero.graph_objects import Bar, Figure, Heatmap, Layout, Scatter
+from plothero.subplots import make_subplots
 
 __version__ = _pkg_version("plothero")
 

@@ -22,7 +22,8 @@ pytest tests/test_downsample.py     # one file
 pytest -k datetime                  # by keyword
 
 # Lint
-flake8                              # config in .flake8 (max-line-length 120, E501/E722 ignored)
+ruff check                          # config in [tool.ruff] in pyproject.toml (E, W, F, I; line length 120; E501 and E722 enforced)
+ruff check --fix                    # also sorts imports: built-in, third party, plothero
 
 # Docs (MkDocs + Material + mkdocstrings)
 pip install -e ".[docs]"

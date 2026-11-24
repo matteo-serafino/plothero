@@ -6,8 +6,9 @@ aggregated, categorical data, so they are never downsampled.
 Run: python examples/walkthrough/06_bar_profiles.py
 """
 
-import plothero as ph
 from common import load_household_power
+
+import plothero as ph
 
 df = load_household_power()
 power = df["Global_active_power"]

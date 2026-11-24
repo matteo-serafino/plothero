@@ -15,8 +15,9 @@ to make the differences visible:
 Run: python examples/walkthrough/03_downsampling_methods.py
 """
 
-import plothero as ph
 from common import load_household_power
+
+import plothero as ph
 
 df = load_household_power()
 week = df.loc["2008-02-04":"2008-02-10", "Global_active_power"]

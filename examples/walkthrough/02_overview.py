@@ -23,8 +23,9 @@ closed.
 Run: python examples/walkthrough/02_overview.py
 """
 
-import plothero as ph
 from common import load_household_power
+
+import plothero as ph
 
 df = load_household_power()
 

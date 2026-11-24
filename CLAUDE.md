@@ -8,5 +8,5 @@ Linear team key: AGT
 Base branch: main
 Pull requests: yes
 Merge method: squash
-Test command: maturin develop && pytest && flake8
+Test command: maturin develop && pytest && ruff check
 Worktree setup: each worktree needs its own `.venv` (`python3 -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"`); the main checkout's editable install points at the main checkout's code.

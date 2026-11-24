@@ -38,6 +38,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `ruff` replaces `flake8` as the only linter (`ruff` in the `dev` extra,
+  `[tool.ruff]` in `pyproject.toml`, `.flake8` removed). It keeps the same
+  rules (E, W, F; line length 120, E501 and E722 enforced) and adds import
+  order (`I`): built-in, third party, `plothero`. The check is now
+  `ruff check`, and imports in `plothero/` and `examples/` were reordered.
 - The release workflow publishes to PyPI with Trusted Publishing (OIDC)
   instead of the `PYPI_API_TOKEN` secret. A trusted publisher for
   `release.yml` and the `pypi` environment must be registered on PyPI

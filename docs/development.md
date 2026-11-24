@@ -20,7 +20,7 @@ rustc --version   # sanity check
 ## 3. Install dev dependencies and build the extension
 
 ```bash
-pip install -e ".[dev]"     # maturin, pytest, pytest-cov, pandas, plotly
+pip install -e ".[dev]"     # maturin, pytest, pytest-cov, pandas, plotly, ruff
 maturin develop              # debug build, fast to compile, slower at runtime
 # or: maturin develop --release   # optimized build, use this for benchmarking
 ```
@@ -66,6 +66,20 @@ The test suite (`tests/`) covers both layers:
 - `tests/test_resample_js.py`: the zoom/pan page script (padded fetches,
   the pan cache, stale responses), run in Node with a fake Plotly.js
   (`tests/resample_harness.js`). Skipped when `node` is not installed.
+
+### Lint
+
+```bash
+ruff check          # lint the whole repo
+ruff check --fix    # also apply safe fixes, such as sorting imports
+```
+
+`ruff` is the only linter. It is configured under `[tool.ruff]` in
+`pyproject.toml`: pycodestyle (`E`, `W`), pyflakes (`F`) and import order
+(`I`), with a line length of 120, with `E501` (line too long) and `E722` (bare `except:`) enforced. Imports are
+grouped as built-in, third party, then `plothero`. Virtualenvs, build
+output and `.claude` worktrees are excluded. The full check before a pull
+request is `maturin develop && pytest && ruff check`.
 
 ### Coverage
 

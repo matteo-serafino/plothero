@@ -9,9 +9,9 @@ Run: python examples/walkthrough/07_heatmap.py
 """
 
 import numpy as np
+from common import load_household_power
 
 import plothero as ph
-from common import load_household_power
 
 df = load_household_power()
 hourly = df["Global_active_power"].resample("h").mean().to_frame("power")

@@ -6,8 +6,9 @@ summary of the dataset (downloaded on first run, about 20 MB).
 Run: python examples/walkthrough/01_check_install.py
 """
 
-import plothero as ph
 from common import ZIP_PATH, load_household_power
+
+import plothero as ph
 
 print("plothero", ph.__version__)
 print("Rust extension loaded:", ph.rust_available())

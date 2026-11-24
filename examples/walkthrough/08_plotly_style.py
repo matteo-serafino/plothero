@@ -11,8 +11,9 @@ Plotly's module layout: `import plothero.graph_objects as go`.
 Run: python examples/walkthrough/08_plotly_style.py
 """
 
-import plothero as ph
 from common import load_household_power
+
+import plothero as ph
 
 df = load_household_power()
 day = df.loc["2009-12-24", "Global_active_power"]

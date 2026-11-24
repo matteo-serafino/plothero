@@ -12,8 +12,9 @@ waveform shape holds up too.
 Run: python examples/walkthrough/05_subplots.py
 """
 
-import plothero as ph
 from common import load_household_power
+
+import plothero as ph
 
 df = load_household_power()
 method = ph.DownsampleMethod.M4

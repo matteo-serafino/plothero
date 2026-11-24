@@ -9,8 +9,9 @@ Run: python examples/walkthrough/09_export.py
 
 import json
 
-import plothero as ph
 from common import OUTPUT_DIR, load_household_power
+
+import plothero as ph
 
 df = load_household_power()
 
