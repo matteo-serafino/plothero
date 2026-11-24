@@ -80,13 +80,13 @@ def test_zoom_fetches_a_padded_window_after_the_debounce(tmp_path):
 
 
 def test_pan_inside_the_window_needs_no_fetch_or_restyle(tmp_path):
-    steps = _zoom(40_000, 41_000) + [{"op": "relayout", "range": [40_400, 41_400]}, {"op": "timers"}]
+    steps = [*_zoom(40_000, 41_000), {"op": "relayout", "range": [40_400, 41_400]}, {"op": "timers"}]
     *_, pan, timers = _run(_numeric_figure(), steps, tmp_path)
     assert pan == [] and timers == []
 
 
 def test_pan_near_the_window_edge_prefetches_the_next_window(tmp_path):
-    steps = _zoom(40_000, 41_000) + [{"op": "relayout", "range": [40_800, 41_800]}, {"op": "timers"}]
+    steps = [*_zoom(40_000, 41_000), {"op": "relayout", "range": [40_800, 41_800]}, {"op": "timers"}]
     *_, pan, timers = _run(_numeric_figure(), steps, tmp_path)
     assert pan == []  # the current window still covers the view
     assert _fetches(timers) == [("39800", "42800", 3 * DYNAMIC_RESAMPLE_POINTS)]
@@ -103,14 +103,14 @@ def test_pan_back_reuses_the_cached_window_at_once(tmp_path):
 
 
 def test_zooming_past_the_tolerance_fetches_new_detail(tmp_path):
-    steps = _zoom(40_000, 41_000) + [{"op": "relayout", "range": [40_000, 40_400]}, {"op": "timers"}]
+    steps = [*_zoom(40_000, 41_000), {"op": "relayout", "range": [40_000, 40_400]}, {"op": "timers"}]
     *_, zoom, timers = _run(_numeric_figure(), steps, tmp_path)
     assert _restyles(zoom) == []
     assert _fetches(timers) == [("39600", "40800", 3 * DYNAMIC_RESAMPLE_POINTS)]
 
 
 def test_y_only_relayout_does_not_refetch(tmp_path):
-    steps = _zoom(40_000, 41_000) + [{"op": "yzoom"}, {"op": "timers"}]
+    steps = [*_zoom(40_000, 41_000), {"op": "yzoom"}, {"op": "timers"}]
     *_, yzoom, timers = _run(_numeric_figure(), steps, tmp_path)
     assert yzoom == [] and timers == []
 
@@ -118,7 +118,7 @@ def test_y_only_relayout_does_not_refetch(tmp_path):
 def test_reset_restores_the_original_decimation_without_fetching(tmp_path):
     fig = _numeric_figure()
     original = fig.traces[0].to_plotly_json()["x"]
-    steps = _zoom(40_000, 41_000) + [{"op": "reset"}, {"op": "timers"}]
+    steps = [*_zoom(40_000, 41_000), {"op": "reset"}, {"op": "timers"}]
     *_, reset, timers = _run(fig, steps, tmp_path)
     assert _restyles(reset) == [(original[0], original[-1])]
     assert timers == []

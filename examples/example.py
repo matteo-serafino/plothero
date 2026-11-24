@@ -7,7 +7,8 @@ print("Rust extension loaded:", ph.rust_available())
 
 # --- 5 million point signal ---
 t = np.linspace(0, 60, 5_000_000)  # seconds
-ppg = np.sin(2 * np.pi * 1.2 * t) + 0.1 * np.random.randn(len(t))
+rng = np.random.default_rng(0)
+ppg = np.sin(2 * np.pi * 1.2 * t) + 0.1 * rng.standard_normal(len(t))
 
 fig = ph.Figure()
 fig.add_trace(ph.Scatter(

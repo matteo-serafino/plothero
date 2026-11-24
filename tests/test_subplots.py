@@ -27,7 +27,7 @@ class TestMakeSubplots:
         fig = make_subplots(rows=2, cols=1)
         d = fig.layout.to_dict()
         row1_y0, row1_y1 = d["yaxis"]["domain"]
-        row2_y0, row2_y1 = d["yaxis2"]["domain"]
+        _, row2_y1 = d["yaxis2"]["domain"]
         assert row1_y1 == 1.0
         assert row1_y0 > row2_y1  # row 1 sits above row 2
 

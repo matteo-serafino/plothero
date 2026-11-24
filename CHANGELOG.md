@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Ruff rule sets `B` (bugbear), `NPY` (NumPy) and `RUF` (ruff-specific) are
+  now enforced, alongside `E`, `W`, `F` and `I`. The few hits were fixed
+  (sorted `__all__`, unused `noqa` comments, unused unpacked variables and
+  the legacy `np.random` call in the example).
 - A 95% total coverage floor (`fail_under = 95`): the coverage command
   fails when coverage drops below it. See the development docs.
 - Provenance for release files. The release workflow signs every wheel and

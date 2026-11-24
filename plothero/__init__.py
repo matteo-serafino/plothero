@@ -38,19 +38,19 @@ from plothero.subplots import make_subplots
 __version__ = _pkg_version("plothero")
 
 __all__ = [
-    "__version__",
-    "graph_objects",
-    "subplots",
-    "Figure",
-    "Scatter",
+    "DEFAULT_THRESHOLD",
     "Bar",
+    "DownsampleMethod",
+    "Figure",
     "Heatmap",
     "Layout",
-    "make_subplots",
-    "DownsampleMethod",
-    "DEFAULT_THRESHOLD",
+    "Scatter",
+    "__version__",
+    "graph_objects",
     "lttb_downsample",
     "m4_downsample",
+    "make_subplots",
     "minmax_downsample",
     "rust_available",
+    "subplots",
 ]

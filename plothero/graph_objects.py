@@ -588,7 +588,7 @@ def _make_request_handler(body: bytes, traces: list, tracker: Any = None) -> typ
     """
 
     class _Handler(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:  # noqa: N802 (BaseHTTPRequestHandler naming)
+        def do_GET(self) -> None:
             parsed = urlparse(self.path)
             if tracker is not None:
                 tracker.activity()
@@ -601,7 +601,7 @@ def _make_request_handler(body: bytes, traces: list, tracker: Any = None) -> typ
             else:
                 self._send(200, body, "text/html; charset=utf-8")
 
-        def do_POST(self) -> None:  # noqa: N802 (BaseHTTPRequestHandler naming)
+        def do_POST(self) -> None:
             parsed = urlparse(self.path)
             if tracker is not None:
                 tracker.activity()

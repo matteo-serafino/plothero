@@ -137,11 +137,11 @@ class TestM4:
 def test_downsample_accepts_non_float64_input(dtype):
     x = np.arange(1_000, dtype=dtype)
     y = np.arange(1_000, dtype=dtype)
-    x_out, y_out = lttb_downsample(x, y, threshold=100)
+    x_out, _ = lttb_downsample(x, y, threshold=100)
     assert len(x_out) == 100
-    x_out, y_out = minmax_downsample(x, y, n_out=100)
+    x_out, _ = minmax_downsample(x, y, n_out=100)
     assert len(x_out) <= 100
-    x_out, y_out = m4_downsample(x, y, n_out=100)
+    x_out, _ = m4_downsample(x, y, n_out=100)
     assert len(x_out) <= 100
 
 
@@ -258,7 +258,7 @@ class TestPythonFallbacks:
 
     def test_m4_deduplicates_constant_bucket(self):
         x = np.arange(20, dtype=np.float64)
-        ox, oy = _m4_py(x, np.zeros(20), 8)
+        ox, _ = _m4_py(x, np.zeros(20), 8)
         # per bucket: first and last only (min and max coincide with first)
         assert len(ox) == 2 * 2
         assert np.all(np.diff(ox) > 0)
