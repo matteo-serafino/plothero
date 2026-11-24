@@ -101,7 +101,7 @@ gh attestation verify dist/plothero-*.whl --repo matteo-serafino/plothero
 
 The attestations are listed under
 [Attestations](https://github.com/matteo-serafino/plothero/attestations)
-on GitHub. Releases up to and including 0.3.0-beta.1 have no
+on GitHub. Releases before 0.3.0-rc.1 (including 0.3.0-beta.1) have no
 attestations.
 
 ## Local development
