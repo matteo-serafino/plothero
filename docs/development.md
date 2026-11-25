@@ -142,7 +142,8 @@ publishes to PyPI, and updates the release.
   clean environment, checks `plothero.rust_available()`, and runs the test
   suite with Python 3.9 and the newest stable Python.
 - **Attests** every wheel and the sdist with a GitHub build provenance
-  attestation (`actions/attest-build-provenance`).
+  attestation (`actions/attest-build-provenance`), only when the repository
+  is public.
 - **Publishes** to PyPI with
   [Trusted Publishing](https://docs.pypi.org/trusted-publishers/) (no API
   token), which also uploads a

@@ -104,6 +104,12 @@ The attestations are listed under
 on GitHub. Releases before 0.3.0-rc.1 (including 0.3.0-beta.1) have no
 attestations.
 
+!!! note "0.3.0-rc.2 has PyPI provenance only"
+    0.3.0-rc.1 was never published to PyPI. 0.3.0-rc.2 carries PyPI
+    provenance (PEP 740) only, with no GitHub build provenance, because the
+    repository is private. `gh attestation verify` does not work for this
+    release.
+
 ## Local development
 
 See [Development](development.md) for the full clone → venv → build → test

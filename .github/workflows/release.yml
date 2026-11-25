@@ -190,7 +190,12 @@ jobs:
       # Signs a SLSA build provenance attestation for every wheel and the
       # sdist. Verify a file with:
       #   gh attestation verify <file> --repo matteo-serafino/plothero
+      #
+      # Runs only in a public repository: a private one cannot store GitHub
+      # attestations without Enterprise Cloud, and a failing step here would
+      # skip the PyPI upload below.
       - name: Attest build provenance
+        if: github.event.repository.visibility == 'public'
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: dist/*
