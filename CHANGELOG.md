@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `TestLaunch::test_start_failure_raises_and_cleans_up` no longer fails on Windows,
+  where the `FileNotFoundError` message does not include the executable path.
+  The test checks the exception type and `errno.ENOENT` on every OS, and the
+  path only on POSIX.
+
 ## [0.3.0-rc.1] - 2026-11-24
 
 ### Added

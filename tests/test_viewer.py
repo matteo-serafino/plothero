@@ -1,7 +1,7 @@
+import errno
 import json
 import os
 import queue
-import re
 import signal
 import socket
 import subprocess
@@ -229,8 +229,12 @@ class TestLaunch:
         monkeypatch.setattr(_viewer.tempfile, "mkdtemp", lambda prefix: str(tmp_path / "payload"))
         (tmp_path / "payload").mkdir()
         monkeypatch.setattr(_viewer.sys, "executable", str(tmp_path / "no-such-python"))
-        with pytest.raises(OSError, match=re.escape(str(tmp_path / "no-such-python"))):
+        with pytest.raises(FileNotFoundError) as excinfo:
             _viewer.launch(_numeric_figure())
+        assert excinfo.value.errno == errno.ENOENT
+        # POSIX names the missing executable in the message, Windows ("[WinError 2]") does not.
+        if sys.platform != "win32":
+            assert str(tmp_path / "no-such-python") in str(excinfo.value)
         assert not (tmp_path / "payload").exists()
 
     def test_missing_url_raises_runtime_error_and_kills_child(self, monkeypatch):
