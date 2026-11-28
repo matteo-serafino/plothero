@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- GitHub Sponsors links: `.github/FUNDING.yml` (shows the "Sponsor" button on the
+  repo), a "Support plothero" section in the README and the docs home page, and a
+  `Funding` entry in `[project.urls]`.
+
 ## [0.3.0-rc.2] - 2026-11-25
 
 ### Fixed

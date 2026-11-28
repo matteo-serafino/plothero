@@ -53,3 +53,8 @@ smooth visual fidelity, Min/Max to preserve peaks and troughs (important
 for biomedical signals where a downsampler that just skips points can hide a
 spike entirely), or M4 to preserve those same peaks and troughs while also
 keeping each bucket's boundary samples.
+
+## Support plothero
+
+plothero is free and open source. If it saves you time, you can support its
+development through [GitHub Sponsors](https://github.com/sponsors/matteo-serafino).

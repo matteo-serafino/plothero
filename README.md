@@ -409,6 +409,11 @@ the full steps and the one-time PyPI setup, and
 to check a file's provenance. To report a vulnerability, see
 [SECURITY.md](SECURITY.md).
 
+## Support plothero
+
+plothero is free and open source. If it saves you time, you can support its
+development through [GitHub Sponsors](https://github.com/sponsors/matteo-serafino).
+
 ---
 
 ## Roadmap

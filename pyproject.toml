@@ -53,6 +53,7 @@ docs = [
 [project.urls]
 Homepage = "https://plothero.matteoserafino.com"
 Documentation = "https://plothero.matteoserafino.com"
+Funding = "https://github.com/sponsors/matteo-serafino"
 
 [tool.maturin]
 # Python sources live in plothero/, the compiled extension is importable
