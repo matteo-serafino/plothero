@@ -11,3 +11,35 @@
 [data-md-color-scheme="slate"] {
   --md-typeset-a-color: #7fa3e0;
 }
+
+/* Waitlist form on the "plothero for teams" page */
+.ph-waitlist {
+  max-width: 34rem;
+  margin: 1rem 0 2rem;
+  padding: 1.2rem 1.4rem;
+  border: 0.05rem solid var(--md-default-fg-color--lightest);
+  border-radius: 0.3rem;
+  background: var(--md-code-bg-color);
+}
+.ph-field { margin-bottom: 0.9rem; }
+.ph-field label { display: block; margin-bottom: 0.25rem; font-size: 0.8rem; font-weight: 700; }
+.ph-opt { font-weight: 400; color: var(--md-default-fg-color--light); }
+.ph-field input, .ph-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  font: inherit;
+  color: var(--md-default-fg-color);
+  background: var(--md-default-bg-color);
+  border: 0.05rem solid var(--md-default-fg-color--lighter);
+  border-radius: 0.2rem;
+}
+.ph-field input:focus, .ph-field textarea:focus {
+  outline: 0.1rem solid var(--md-accent-fg-color);
+  border-color: var(--md-accent-fg-color);
+}
+.ph-consent { display: flex; gap: 0.6rem; align-items: flex-start; margin-bottom: 1rem; font-size: 0.8rem; }
+.ph-consent input { margin-top: 0.2rem; accent-color: var(--md-primary-fg-color); }
+.ph-privacy { margin: 1rem 0 0; font-size: 0.7rem; color: var(--md-default-fg-color--light); }
+/* Honeypot: off-screen, not display:none, so simple bots still fill it */
+.ph-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }

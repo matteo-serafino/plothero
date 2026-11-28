@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - GitHub Sponsors links: `.github/FUNDING.yml` (shows the "Sponsor" button on the
   repo), a "Support plothero" section in the README and the docs home page, and a
   `Funding` entry in `[project.urls]`.
+- "plothero for teams" docs page (`docs/teams.md`): sponsor tiers, consulting and
+  support offers, and a waitlist form with a privacy notice and a thanks page,
+  linked from the nav and the README. The form posts to the waitlist Worker at
+  `/api/waitlist`.
 
 ## [0.3.0-rc.2] - 2026-11-25
 

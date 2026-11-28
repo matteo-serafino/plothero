@@ -48,9 +48,11 @@ nav:
       - downsample: api/downsample.md
   - Development: development.md
   - Roadmap: roadmap.md
+  - For teams: teams.md
 
 markdown_extensions:
   - admonition
+  - attr_list
   - pymdownx.details
   - pymdownx.superfences
   - pymdownx.highlight
