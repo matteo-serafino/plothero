@@ -26,6 +26,11 @@ wheels/
 /examples/walkthrough/data/
 /examples/walkthrough/output/
 
+# Cloudflare Worker local state and waitlist exports (personal data, never commit)
+.wrangler/
+waitlist*.csv
+waitlist*.sql
+
 # Coverage
 .coverage
 .coverage.*

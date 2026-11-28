@@ -11,6 +11,8 @@ on:
       - Cargo.toml
       - pyproject.toml
       - wrangler.toml
+      - worker/**
+      - migrations/**
       - .github/workflows/docs.yml
   workflow_dispatch:
 
@@ -26,6 +28,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      - name: Refuse to deploy with the D1 placeholder
+        run: |
+          if grep -n 'REPLACE_WITH_' wrangler.toml; then
+            echo "::error file=wrangler.toml::Replace the D1 database_id placeholder before merging."
+            exit 1
+          fi
 
       - uses: actions/setup-python@v7
         with:

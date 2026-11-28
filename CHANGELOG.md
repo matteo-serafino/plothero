@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Waitlist Worker for the "plothero for teams" page (`worker/`, D1 migration in
+  `migrations/`): `POST /api/waitlist` with honeypot, rate limit, daily cap, no IPs
+  stored and 12-month retention.
 - GitHub Sponsors links: `.github/FUNDING.yml` (shows the "Sponsor" button on the
   repo), a "Support plothero" section in the README and the docs home page, and a
   `Funding` entry in `[project.urls]`.
