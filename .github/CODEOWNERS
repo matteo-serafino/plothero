@@ -1,0 +1,7 @@
+# Agent team files and repo automation need the board's review.
+# Pair with "Require review from Code Owners" in the branch protection rule for main.
+/.claude/    @matteo-serafino
+/.mcp.json   @matteo-serafino
+/CLAUDE.md   @matteo-serafino
+/AGENTS.md   @matteo-serafino
+/.github/    @matteo-serafino

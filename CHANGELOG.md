@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The agent team is now opt-in. The tracked `.claude/settings.json` no longer sets
+  `agent` or `enabledMcpjsonServers`, so a fresh clone opens a normal Claude Code
+  session. Maintainers enable the team in the gitignored `.claude/settings.local.json`
+  (see `docs/development.md`).
+
+### Security
+
+- Added `.github/CODEOWNERS` so changes to `/.claude/`, `/.mcp.json`, `/CLAUDE.md`,
+  `/AGENTS.md` and `/.github/` need review from `@matteo-serafino`.
+
 ### Added
 
 - Waitlist Worker for the "plothero for teams" page (`worker/`, D1 migration in

@@ -221,3 +221,23 @@ token under **Account settings > API tokens** on PyPI.
 - [Dependabot](https://github.com/matteo-serafino/plothero/blob/main/.github/dependabot.yml)
   opens a weekly pull request that bumps the GitHub Actions used in
   `.github/workflows/`.
+
+## Agent team (maintainers only)
+
+The repo ships the files of a Claude Code agent team (`.claude/`, `.mcp.json`,
+`CLAUDE.md`, `AGENTS.md`). The team is opt-in: a fresh clone opens a normal
+Claude Code session, with no custom agent and no Linear MCP server enabled.
+Contributors can ignore this section.
+
+Maintainers enable the team by adding these keys to `.claude/settings.local.json`,
+which is gitignored and never committed:
+
+```json
+{
+  "agent": "lead",
+  "enabledMcpjsonServers": ["linear"]
+}
+```
+
+Changes to `/.claude/`, `/.mcp.json`, `/CLAUDE.md`, `/AGENTS.md` and `/.github/`
+require review from the code owner listed in `.github/CODEOWNERS`.

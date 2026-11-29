@@ -31,6 +31,9 @@ wheels/
 waitlist*.csv
 waitlist*.sql
 
+# Claude Code personal settings (maintainers enable the agent team here)
+/.claude/settings.local.json
+
 # Coverage
 .coverage
 .coverage.*
