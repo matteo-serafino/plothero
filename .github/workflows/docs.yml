@@ -12,7 +12,7 @@ on:
       - pyproject.toml
       - wrangler.toml
       - worker/**
-      - migrations/**
+      - worker/migrations/**
       - .github/workflows/docs.yml
   workflow_dispatch:
 

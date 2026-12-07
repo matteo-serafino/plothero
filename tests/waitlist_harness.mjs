@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import worker from "../worker/index.mjs";
 import { DAILY_WRITE_CAP } from "../worker/waitlist.mjs";
 
-const MIGRATION = readFileSync(new URL("../migrations/0001_waitlist.sql", import.meta.url), "utf8");
+const MIGRATION = readFileSync(new URL("../worker/migrations/0001_waitlist.sql", import.meta.url), "utf8");
 const ORIGIN = "https://plothero.example";
 
 function makeEnv({ allow = true } = {}) {

@@ -19,6 +19,7 @@ custom_domain = true
 binding = "DB"
 database_name = "plothero-waitlist"
 database_id = "9a07389a-2e29-4592-bb09-a261433fa45b"
+migrations_dir = "worker/migrations"
 
 # Per-IP brake for POST /api/waitlist (5 requests per 60 s, per location).
 [[ratelimits]]
