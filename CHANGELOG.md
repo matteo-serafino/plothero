@@ -7,51 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Added
-
-- Team roles `designer`, `marketing` and `scientist` under `.claude/agents/`, the
-  `team-dream` weekly memory review skill, and the team memory rules in
-  `.claude/agent-memory/README.md`.
-
-### Changed
-
-- Updated the `lead` role and the `git-protocol`, `jira-protocol` and `tracker-protocol`
-  skills for the new roles and memory rules.
-- Agent worktrees (`/.claude/worktrees/`) are now gitignored.
-
-- The agent team is now opt-in. The tracked `.claude/settings.json` no longer sets
-  `agent` or `enabledMcpjsonServers`, so a fresh clone opens a normal Claude Code
-  session. Maintainers enable the team in the gitignored `.claude/settings.local.json`
-  (see `docs/development.md`).
-
-### Security
-
-- Added `.github/CODEOWNERS` so changes to `/.claude/`, `/.mcp.json`, `/CLAUDE.md`,
-  `/AGENTS.md` and `/.github/` need review from `@matteo-serafino`.
-
-### Added
-
-- Waitlist Worker for the "plothero for teams" page (`worker/`, D1 migration in
-  `worker/migrations/`): `POST /api/waitlist` with honeypot, rate limit, daily cap, no IPs
-  stored and 12-month retention.
-- GitHub Sponsors links: `.github/FUNDING.yml` (shows the "Sponsor" button on the
-  repo), a "Support plothero" section in the README and the docs home page, and a
-  `Funding` entry in `[project.urls]`.
-- "plothero for teams" docs page (`docs/teams.md`): sponsor tiers, consulting and
-  support offers, and a waitlist form with a privacy notice and a thanks page,
-  linked from the nav and the README. The form posts to the waitlist Worker at
-  `/api/waitlist`.
-
-## [0.3.0-rc.2] - 2026-11-25
-
-### Fixed
-
-- `TestLaunch::test_start_failure_raises_and_cleans_up` no longer fails on Windows,
-  where the `FileNotFoundError` message does not include the executable path.
-  The test checks the exception type and `errno.ENOENT` on every OS, and the
-  path only on POSIX.
-
-## [0.3.0-rc.1] - 2026-11-24
+## [0.3.0] - 2026-12-07
 
 ### Added
 
@@ -88,6 +44,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `pytest --cov` for total and per-module line coverage with missing
   lines; the detached viewer subprocess is measured too. See
   `docs/development.md`.
+- Team roles `designer`, `marketing` and `scientist` under `.claude/agents/`, the
+  `team-dream` weekly memory review skill, and the team memory rules in
+  `.claude/agent-memory/README.md`.
+- Waitlist Worker for the "plothero for teams" page (`worker/`, D1 migration in
+  `worker/migrations/`): `POST /api/waitlist` with honeypot, rate limit, daily cap, no IPs
+  stored and 12-month retention.
+- GitHub Sponsors links: `.github/FUNDING.yml` (shows the "Sponsor" button on the
+  repo), a "Support plothero" section in the README and the docs home page, and a
+  `Funding` entry in `[project.urls]`.
+- "plothero for teams" docs page (`docs/teams.md`): sponsor tiers, consulting and
+  support offers, and a waitlist form with a privacy notice and a thanks page,
+  linked from the nav and the README. The form posts to the waitlist Worker at
+  `/api/waitlist`.
 
 ### Changed
 
@@ -105,10 +74,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A relayout that leaves the x-axis unchanged (e.g. a y-only zoom) no
   longer re-fetches, and a response that arrives after the view moved on
   is cached instead of overwriting the current view.
+- Updated the `lead` role and the `git-protocol`, `jira-protocol` and `tracker-protocol`
+  skills for the new roles and memory rules.
+- Agent worktrees (`/.claude/worktrees/`) are now gitignored.
+- The agent team is now opt-in. The tracked `.claude/settings.json` no longer sets
+  `agent` or `enabledMcpjsonServers`, so a fresh clone opens a normal Claude Code
+  session. Maintainers enable the team in the gitignored `.claude/settings.local.json`
+  (see `docs/development.md`).
 
 ### Fixed
 
+- `TestLaunch::test_start_failure_raises_and_cleans_up` no longer fails on Windows,
+  where the `FileNotFoundError` message does not include the executable path.
+  The test checks the exception type and `errno.ENOENT` on every OS, and the
+  path only on POSIX.
 - Bare `flake8` no longer lints virtualenvs, build output or `.claude` worktrees.
+
+### Security
+
+- Added `.github/CODEOWNERS` so changes to `/.claude/`, `/.mcp.json`, `/CLAUDE.md`,
+  `/AGENTS.md` and `/.github/` need review from `@matteo-serafino`.
 
 ## [0.3.0-beta.1] - 2026-10-31
 
@@ -312,9 +297,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Documentation site built with MkDocs, Material, and mkdocstrings, deployed
   to Cloudflare Pages.
 
-[Unreleased]: https://github.com/matteo-serafino/plothero/compare/v0.3.0-rc.2...HEAD
-[0.3.0-rc.2]: https://github.com/matteo-serafino/plothero/compare/v0.3.0-rc.1...v0.3.0-rc.2
-[0.3.0-rc.1]: https://github.com/matteo-serafino/plothero/releases/tag/v0.3.0-rc.1
+[Unreleased]: https://github.com/matteo-serafino/plothero/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/matteo-serafino/plothero/compare/v0.3.0-beta.1...v0.3.0
 [0.3.0-beta.1]: https://github.com/matteo-serafino/plothero/releases/tag/v0.3.0-beta.1
 [0.2.0]: https://github.com/matteo-serafino/plothero/releases/tag/v0.2.0
 [0.1.0]: https://github.com/matteo-serafino/plothero/releases/tag/v0.1.0
