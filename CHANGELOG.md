@@ -7,7 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Team roles `designer`, `marketing` and `scientist` under `.claude/agents/`, the
+  `team-dream` weekly memory review skill, and the team memory rules in
+  `.claude/agent-memory/README.md`.
+
 ### Changed
+
+- Updated the `lead` role and the `git-protocol`, `jira-protocol` and `tracker-protocol`
+  skills for the new roles and memory rules.
+- Agent worktrees (`/.claude/worktrees/`) are now gitignored.
 
 - The agent team is now opt-in. The tracked `.claude/settings.json` no longer sets
   `agent` or `enabledMcpjsonServers`, so a fresh clone opens a normal Claude Code

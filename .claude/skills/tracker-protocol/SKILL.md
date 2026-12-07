@@ -18,7 +18,8 @@ Rules for every tracker:
   board's key results where the tracker mapping asks for it does not count
   as a change.
 - Owner labels: `team-lead`, `team-pm`, `team-engineer`, `team-developer`,
-  `team-qa`. A task without an owner label belongs to the lead.
+  `team-qa`, `team-designer`, `team-marketing`, `team-scientist`. A task
+  without an owner label belongs to the lead.
 - `needs-board` marks a question for the board; `blocked` marks work that
   cannot continue.
 - Status follows the categories to do, in progress, in review, done. Only
@@ -28,3 +29,13 @@ Rules for every tracker:
 - Start every comment with the role in brackets, for example `[QA]`.
 - Keep comments short: what was done, evidence or link, next step.
 - Never delete tasks or comments.
+
+Memory:
+
+- Before starting a task, read your notes in
+  `.claude/agent-memory/<your role>/MEMORY.md` if it exists. Check a note
+  against what you see; if it is wrong, say so in your comment.
+- When you learn something the next run would need and the tracker and the
+  code will not show (a tested rule, a trap, a board preference), end your
+  comment with a `Learned:` line: what, and how you know it.
+- Do not edit memory files during a cycle. The team-dream skill curates them.

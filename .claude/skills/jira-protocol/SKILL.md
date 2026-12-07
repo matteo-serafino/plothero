@@ -18,6 +18,6 @@ description: How objectives, key results and tasks map to Jira. Load through tra
   task in progress with a `[QA]` request.
 - Useful JQL:
   - open objectives: `project = <KEY> AND issuetype = Epic AND statusCategory != Done`
-  - open team tasks: `project = <KEY> AND labels in (team-lead, team-pm, team-engineer, team-developer, team-qa) AND statusCategory != Done ORDER BY priority DESC`
+  - open team tasks: `project = <KEY> AND labels in (team-lead, team-pm, team-engineer, team-developer, team-qa, team-designer, team-marketing, team-scientist) AND statusCategory != Done ORDER BY priority DESC`
   - recent changes: `project = <KEY> AND updated >= -4h`
 - Never edit issues outside the project.
