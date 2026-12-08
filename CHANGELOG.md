@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The Git contract in `AGENTS.md` now says every change reaches `main` through a
   pull request with a squash merge. Direct and force pushes to `main` are not
   allowed. `.github/rulesets/main.json` enforces the rule.
+- The engineer reviews, and QA verifies, pull requests from every teammate
+  who makes changes (developer, designer, marketing, scientist), including
+  non-code work such as docs, copy, design specs and method notes. The long
+  line in the git-protocol skill is rewrapped.
 
 ## [0.3.0] - 2026-12-07
 

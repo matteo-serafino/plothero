@@ -47,7 +47,8 @@ label to the task as soon as the change is known to be critical.
 ## Pull requests
 
 - The teammate who made the change (developer, designer, marketing or
-  scientist) opens one pull request per task, titled like its main commit, linking the task, with what changed and how to verify it.
+  scientist) opens one pull request per task, titled like its main commit,
+  linking the task, with what changed and how to verify it.
 - The engineer reviews the diff; QA tests the pull request's head.
 - Not critical: after QA passes and the engineer approves, the engineer
   merges with the configured method (default squash) and deletes the
