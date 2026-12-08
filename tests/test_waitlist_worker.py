@@ -62,6 +62,7 @@ CASES = [
     "daily_cap_is_503",
     "database_error_is_500",
     "cleanup_boundary_at_twelve_months",
+    "scheduled_runs_cleanup",
 ]
 
 

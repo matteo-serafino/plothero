@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import worker from "../worker/index.mjs";
-import { DAILY_WRITE_CAP } from "../worker/waitlist.mjs";
+import { DAILY_WRITE_CAP, cleanup } from "../worker/waitlist.mjs";
 
 const MIGRATION = readFileSync(new URL("../worker/migrations/0001_waitlist.sql", import.meta.url), "utf8");
 const ORIGIN = "https://plothero.example";
@@ -48,7 +48,6 @@ function post(fields, { origin = ORIGIN, type = "application/x-www-form-urlencod
 }
 
 const rows = (db) => db.prepare("SELECT * FROM waitlist ORDER BY id").all();
-const scheduled = (env) => worker.scheduled({}, env);
 
 const cases = {
   async valid_post_redirects_and_stores() {
@@ -198,7 +197,8 @@ const cases = {
   },
   async cleanup_boundary_at_twelve_months() {
     const { env, db } = makeEnv();
-    const now = new Date();
+    // One fixed clock: the same `now` builds the rows and drives cleanup.
+    const now = new Date("2026-12-08T12:00:00.000Z");
     const cutoff = new Date(now.getTime());
     cutoff.setUTCMonth(cutoff.getUTCMonth() - 12);
     const at = (ms) => new Date(cutoff.getTime() + ms).toISOString();
@@ -206,8 +206,21 @@ const cases = {
     for (const [email, ts] of [["old@x.com", at(-1000)], ["edge@x.com", at(0)], ["new@x.com", at(1000)]]) {
       ins.run(email, ts, ts, ts);
     }
-    await scheduled(env);
+    await cleanup(env, now);
     assert.deepEqual(rows(db).map((r) => r.email), ["edge@x.com", "new@x.com"]);
+  },
+  async scheduled_runs_cleanup() {
+    const { env, db } = makeEnv();
+    const now = new Date();
+    const old = new Date(now.getTime());
+    old.setUTCFullYear(old.getUTCFullYear() - 2);
+    const ins = db.prepare("INSERT INTO waitlist VALUES (NULL, ?, 'c', NULL, ?, 'v', ?, ?)");
+    for (const [email, d] of [["old@x.com", old], ["new@x.com", now]]) {
+      const ts = d.toISOString();
+      ins.run(email, ts, ts, ts);
+    }
+    await worker.scheduled({}, env);
+    assert.deepEqual(rows(db).map((r) => r.email), ["new@x.com"]);
   },
 };
 
