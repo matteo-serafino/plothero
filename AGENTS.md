@@ -66,7 +66,7 @@ Two layers, one contract: every downsampling algorithm exists twice, once in `sr
 - Co-Authored-By trailer: no.
 - PR descriptions: always use the template in `.github/PULL_REQUEST_TEMPLATE.md` (`### Aim`, `### Changes`, `### Description`).
 - PR descriptions: no "🤖 Generated with [Claude Code]" footer and no Claude session link.
-- **Integration:** direct-to-main, **fast-forward only**. No merge commits on `main`.
+- **Integration:** every change reaches `main` through a pull request. **Squash merge only.** History stays linear, with no merge commits on `main`. No direct pushes or force pushes to `main`. `.github/rulesets/main.json` enforces this.
 
 ## Documentation contract
 * Update the README.md when major changes have been applied

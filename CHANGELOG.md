@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - GitHub rulesets for `main` and `v*` release tags in `.github/rulesets/`, with the
   commands to apply them in `docs/development.md`.
 
+### Changed
+
+- The Git contract in `AGENTS.md` now says every change reaches `main` through a
+  pull request with a squash merge. Direct and force pushes to `main` are not
+  allowed. `.github/rulesets/main.json` enforces the rule.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added
