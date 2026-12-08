@@ -222,6 +222,43 @@ token under **Account settings > API tokens** on PyPI.
   opens a weekly pull request that bumps the GitHub Actions used in
   `.github/workflows/`.
 
+## Repository rulesets
+
+Two GitHub rulesets are versioned in `.github/rulesets/`. Nothing applies them
+automatically. A repository admin runs the commands below.
+
+- `main.json` protects the default branch. It blocks deletion and force pushes,
+  requires linear history and signed commits, and requires a pull request with
+  0 approvals and squash merge only. Repository admins can bypass the pull
+  request rule only.
+- `release-tags.json` protects tags matching `v*`. It blocks creation, update
+  and deletion, except for repository admins.
+
+Rulesets need a public repository on the free GitHub plan. The rulesets set no
+required status checks yet. They will be added once CI runs on pull requests
+(AGT-37).
+
+Run the commands from the repository checkout. `gh` fills `{owner}/{repo}` from the current repo.
+
+```bash
+# Create a ruleset
+gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/main.json
+gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/release-tags.json
+
+# List rulesets and find their ids
+gh api repos/{owner}/{repo}/rulesets --jq '.[] | {id, name, target, enforcement}'
+
+# Update a ruleset after editing its file
+gh api -X PUT repos/{owner}/{repo}/rulesets/<id> --input .github/rulesets/main.json
+```
+
+Set the merge settings of the repository to match: squash only, and delete head
+branches after merge.
+
+```bash
+gh repo edit --enable-squash-merge --enable-merge-commit=false --enable-rebase-merge=false --delete-branch-on-merge
+```
+
 ## Agent team (maintainers only)
 
 The repo ships the files of a Claude Code agent team (`.claude/`, `.mcp.json`,

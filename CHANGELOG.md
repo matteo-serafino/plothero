@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- GitHub rulesets for `main` and `v*` release tags in `.github/rulesets/`, with the
+  commands to apply them in `docs/development.md`.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added
