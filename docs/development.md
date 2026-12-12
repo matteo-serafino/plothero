@@ -2,6 +2,8 @@
 
 Everything below assumes you've cloned the repo and are working from its root.
 
+Pull request numbers in commit subjects before 2026-12-12 refer to the old, private repository, not to this one.
+
 ## 1. Set up a virtual environment
 
 ```bash
