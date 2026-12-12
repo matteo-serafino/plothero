@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+Pull request numbers in commit subjects before 2026-12-12 refer to the old, private repository, not to this one.
+
 ## [Unreleased]
 
 ### Added
@@ -44,7 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   vulnerability privately through GitHub Security Advisories.
 - Dependabot configuration (`.github/dependabot.yml`) that keeps the
   GitHub Actions in the workflows up to date.
-- Pan cache for `Figure.show()` (#23). Each zoomed-in `/downsample` fetch
+- Pan cache for `Figure.show()`. Each zoomed-in `/downsample` fetch
   now covers one visible span on each side of the view
   (`DYNAMIC_RESAMPLE_PAD`), so panning shows real data at once instead of
   an empty plot while the next fetch runs. The page keeps the last 8
@@ -176,8 +178,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Documentation snippets (README, docs website, and docstrings) now use
   `import plothero as ph` (`ph.Figure`, `ph.Scatter`, `ph.make_subplots`,
   ...). The migration guide still documents the
-  `import plothero.graph_objects as go` drop-in swap for existing Plotly code
-  ([#11](https://github.com/matteo-serafino/plothero/issues/11)).
+  `import plothero.graph_objects as go` drop-in swap for existing Plotly code.
 - Package metadata for PyPI: author, keywords, classifiers (including
   `Development Status :: 4 - Beta`), and a link to the documentation
   website. The README logo and its documentation link use absolute URLs,
@@ -193,8 +194,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The first zoom on a datetime x-axis no longer stalls while pandas is
   imported. The range bounds Plotly.js reports are parsed with numpy, so
   the viewer never imports pandas for them. In a fresh environment on macOS
-  that import took 6 to 11 seconds
-  ([#18](https://github.com/matteo-serafino/plothero/issues/18)).
+  that import took 6 to 11 seconds.
 - Zooming far out on a datetime x-axis, until the range reaches a year
   before 1677 or after 2262, now reloads the data in view. These bounds
   are converted exactly instead of through `datetime64[ns]`, whose range
@@ -204,12 +204,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `show()` no longer waits for a reverse DNS lookup of `127.0.0.1` when it
   starts the figure server. The standard library's `HTTPServer` performs
   this lookup, and where reverse DNS is slow it delayed `show()` by tens of
-  seconds ([#18](https://github.com/matteo-serafino/plothero/issues/18)).
+  seconds.
 - The detached viewer now counts its "no browser connected" timeout from
   the moment it reports its URL, not from its start. A slow startup could
   otherwise use up the whole timeout, so the viewer exited right after
-  `show()` returned and the page failed to load
-  ([#18](https://github.com/matteo-serafino/plothero/issues/18)).
+  `show()` returned and the page failed to load.
 
 ## [0.2.0] - 2026-08-16
 
@@ -315,5 +314,3 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 [Unreleased]: https://github.com/matteo-serafino/plothero/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/matteo-serafino/plothero/compare/v0.3.0-beta.1...v0.3.0
 [0.3.0-beta.1]: https://github.com/matteo-serafino/plothero/releases/tag/v0.3.0-beta.1
-[0.2.0]: https://github.com/matteo-serafino/plothero/releases/tag/v0.2.0
-[0.1.0]: https://github.com/matteo-serafino/plothero/releases/tag/v0.1.0
