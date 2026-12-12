@@ -3,5 +3,10 @@
     "allow": [
       "Bash(gh pr create *)"
     ]
+  },
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
   }
 }
